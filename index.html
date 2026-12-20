@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101923"><meta name="description" content="CABAL: Reawakening mobile RPG prototype">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><title>CABAL: Reawakening</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101923;color:#f3f0e7;font-family:system-ui,sans-serif;touch-action:none}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{background:#101923dd;border:1px solid #465767;border-radius:11px;padding:8px 10px;backdrop-filter:blur(7px);font-size:12px}
+#hud{position:absolute;top:env(safe-area-inset-top,8px);left:9px;right:9px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.bar{height:7px;width:115px;background:#35424a;border-radius:8px;overflow:hidden;margin-top:3px}.fill{height:100%;background:#c94e54;width:100%}.blue{background:#438ed0}.gold{background:#d6b35a}
+#top{position:absolute;top:83px;right:9px;display:flex;gap:5px}button{background:#1a2c3bdf;color:#fff;border:1px solid #738391;border-radius:9px;padding:9px 11px;font-weight:650;font-size:12px;touch-action:manipulation}
+#top button{padding:7px 9px}#controls{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:0;right:0;display:flex;align-items:end;justify-content:space-between;padding:0 14px;pointer-events:none}
+#stick{width:126px;height:126px;border:2px solid #ffffff66;border-radius:50%;background:#10192388;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:37px;top:37px;width:48px;height:48px;border-radius:50%;background:#d7b45ccc;border:2px solid #fff9}
+#actions{display:grid;grid-template-columns:repeat(2,58px);gap:8px;pointer-events:auto}#actions button{height:58px;width:58px;border-radius:50%;padding:3px;font-size:11px}
+#attack{background:#806022;border-color:#f0d58b}
+#toast{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);max-width:86%;padding:13px 16px;background:#101923ed;border:1px solid #d7b45c;border-radius:12px;text-align:center;display:none;font-size:14px}
+#hint{position:absolute;bottom:151px;left:10px;background:#101923bb;padding:6px 8px;border-radius:8px;font-size:10px}
+#menu{position:absolute;left:8px;right:8px;top:130px;max-height:42vh;overflow:auto;background:#101923f2;border:1px solid #536575;border-radius:12px;padding:12px;display:none}
+#menu button{margin:3px}#menu .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #35424a}
+@media(min-width:700px){#stick{width:145px;height:145px}#nub{left:44px;top:44px}#actions{grid-template-columns:repeat(2,66px)}#actions button{width:66px;height:66px}}
+</style></head>
+<body>
+<canvas id="world"></canvas>
+<div id="hud">
+ <div class="panel"><b id="classname">Warrior</b> · Lv <span id="level">1</span><div>HP <span id="hptext">100/100</span></div><div class="bar"><div class="fill" id="hpbar"></div></div><div>MP <span id="mptext">60/60</span></div><div class="bar"><div class="fill blue" id="mpbar"></div></div></div>
+ <div class="panel" style="text-align:right"><b id="zone">The Last Sanctuary</b><div><span id="lev">100</span> LEV</div><div id="questhud">First Hunt: 0/3</div><div>EXP <span id="exp">0/100</span></div></div>
+</div>
+<div id="top"><button id="questbtn">QUEST</button><button id="bagbtn">BAG</button><button id="shopbtn">SHOP</button><button id="savebtn">SAVE</button></div>
+<div id="menu"></div><div id="toast"></div>
+<div id="hint">Джойстик: движение · Плъзни по света: камера</div>
+<div id="controls"><div id="stick"><div id="nub"></div></div><div id="actions"><button id="attack">ATTACK</button><button id="skill">SKILL</button><button id="battle">BATTLE</button><button id="potion">POTION</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),toast=t=>{let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',2200)};
+const defaults={klass:'Warrior',level:1,xp:0,lev:100,hp:100,mp:60,potions:3,kills:0,questKills:0,questAccepted:false,questClaimed:false,battle:false,zone:'city',weapon:'Training Sword',armor:'Apprentice Armor'};
+let S={...defaults};try{let old=JSON.parse(localStorage.getItem('cabal-save-v04')||'null');if(old)S={...S,...old}}catch(e){}
+let T=window.THREE;if(!T){toast('Неуспешно зареждане на 3D. Провери интернет връзката.');return}
+const canvas=$('world'),scene=new T.Scene();scene.background=new T.Color(0x9bb7c8);scene.fog=new T.Fog(0x9bb7c8,28,90);
+const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,150),renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
+scene.add(new T.HemisphereLight(0xe6f1ff,0x53604b,2));let sun=new T.DirectionalLight(0xffe2bd,2);sun.position.set(12,22,10);scene.add(sun);
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.82}),M={ground:mat(0x456b45),stone:mat(0x777b80),wall:mat(0x77716c),roof:mat(0x514047),gold:mat(0xd5ae58),enemy:mat(0x8c392c),armor:mat(0x9eabb9),wood:mat(0x62432e),crystal:mat(0x55d5ed)};
+let player=new T.Group(),world=[],enemies=[],yaw=0,pitch=.46,dist=9,joy={x:0,y:0},drag=null;
+function add(o){scene.add(o);world.push(o);return o}function box(x,y,z,a,b,c,m){let o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(x,y,z);return add(o)}
+function clear(){world.forEach(o=>scene.remove(o));world=[];enemies=[]}
+function buildPlayer(){let b=new T.Mesh(new T.CapsuleGeometry(.4,.85,4,8),M.armor);b.position.y=1;player.add(b);let h=new T.Mesh(new T.SphereGeometry(.25,12,10),mat(0xd5ad8c));h.position.y=1.75;player.add(h);let sword=new T.Mesh(new T.BoxGeometry(.12,1.1,.15),M.gold);sword.position.set(.48,1,.1);player.add(sword);scene.add(player)}
+function tree(x,z){let a=new T.Mesh(new T.CylinderGeometry(.15,.24,2,7),M.wood);a.position.set(x,1,z);add(a);let b=new T.Mesh(new T.ConeGeometry(1.1,3,7),mat(0x28513d));b.position.set(x,3,z);add(b)}
+function building(x,z){box(x,2.2,z,7,4.4,7,M.wall);box(x,4.7,z,7.7,.5,7.7,M.roof)}
+function spawnEnemy(x,z){let g=new T.Group(),b=new T.Mesh(new T.CapsuleGeometry(.43,.75,4,8),M.enemy);b.position.y=.8;g.add(b);let h=new T.Mesh(new T.SphereGeometry(.23,10,8),mat(0xd19b70));h.position.y=1.6;g.add(h);g.position.set(x,0,z);g.userData.hp=55;scene.add(g);enemies.push(g)}
+function city(){clear();scene.background.set(0x9bb7c8);scene.fog.color.set(0x9bb7c8);box(0,-.3,0,68,.6,68,M.stone);building(-11,-9);building(11,-9);building(-11,11);building(11,11);let basin=new T.Mesh(new T.CylinderGeometry(2.8,3,.5,24),mat(0x7c8589));basin.position.y=.2;add(basin);let crystal=new T.Mesh(new T.OctahedronGeometry(.8),M.crystal);crystal.position.y=1.5;add(crystal);for(let i=0;i<10;i++){tree(-27+i*6,26);tree(-27+i*6,-27)}let ring=new T.Mesh(new T.TorusGeometry(2,.2,12,32),M.gold);ring.position.set(0,2,-24);add(ring);player.position.set(0,0,7);$('zone').textContent='The Last Sanctuary'}
+function frontier(){clear();scene.background.set(0x91a9a3);scene.fog.color.set(0x91a9a3);box(0,-.3,0,95,.6,95,M.ground);for(let i=0;i<40;i++)tree((Math.random()-.5)*82,(Math.random()-.5)*82);for(let i=0;i<5;i++)spawnEnemy((Math.random()-.5)*27,(Math.random()-.5)*27);player.position.set(0,0,5);$('zone').textContent='Corrupted Frontier'}
+function save(){localStorage.setItem('cabal-save-v04',JSON.stringify(S));toast('Прогресът е запазен на това устройство.')}
+function hud(){ $('classname').textContent=S.klass;$('level').textContent=S.level;$('lev').textContent=S.lev;$('hptext').textContent=S.hp+'/100';$('mptext').textContent=S.mp+'/60';$('hpbar').style.width=S.hp+'%';$('mpbar').style.width=S.mp/60*100+'%';$('questhud').textContent='First Hunt: '+Math.min(3,S.questKills)+'/3';$('exp').textContent=S.xp+'/'+(S.level*100)}
+function xp(n){S.xp+=n;let need=S.level*100;if(S.xp>=need){S.xp-=need;S.level++;S.hp=100;toast('LEVEL UP! Ниво '+S.level)}}
+function hitEnemy(e,damage){e.userData.hp-=damage;if(e.userData.hp<=0){scene.remove(e);enemies=enemies.filter(x=>x!==e);S.kills++;S.questKills++;S.lev+=25;xp(35);toast('Победа! +25 LEV, +35 EXP');if(enemies.length===0)for(let i=0;i<5;i++)spawnEnemy((Math.random()-.5)*26,(Math.random()-.5)*26);hud();save()}}
+function attack(){let e=enemies.filter(x=>x.position.distanceTo(player.position)<4).sort((a,b)=>a.position.distanceTo(player.position)-b.position.distanceTo(player.position))[0];if(!e){toast('Няма чудовище наблизо.');return}hitEnemy(e,S.battle?36:23)}
+function skill(){if(S.mp<15){toast('Нямаш достатъчно MP.');return}S.mp-=15;let hits=0;[...enemies].forEach(e=>{if(e.position.distanceTo(player.position)<7){hits++;hitEnemy(e,48)}});toast('Специално умение · '+hits+' цели');hud()}
+function potion(){if(!S.potions){toast('Нямаш отвари.');return}if(S.hp>=100){toast('HP е пълно.');return}S.potions--;S.hp=Math.min(100,S.hp+45);hud();toast('Използва отвара · '+S.potions+' останали')}
+function menu(content){$('menu').innerHTML=content;$('menu').style.display='block'}function closeMenu(){$('menu').style.display='none'}
+$('questbtn').onclick=()=>menu(`<b>THE FIRST HUNT</b><p>Captain Arion иска да победиш 3 Corrupted Beasts във Frontier.</p><p>Прогрес: ${Math.min(3,S.questKills)}/3</p><button id="acceptq">${S.questAccepted?'QUEST ACCEPTED':'ACCEPT QUEST'}</button> <button id="claimq" ${S.questKills<3||S.questClaimed?'disabled':''}>CLAIM 150 LEV + 100 EXP</button> <button id="closeq">CLOSE</button><p class="small">Влез във Frontier чрез бутона CITY / FRONTIER.</p>`).then;
+$('bagbtn').onclick=()=>menu(`<b>INVENTORY</b><div class="row"><span>Weapon</span><b>${S.weapon}</b></div><div class="row"><span>Armor</span><b>${S.armor}</b></div><div class="row"><span>Health Potions</span><b>${S.potions}</b></div><button id="closebag">CLOSE</button>`);
+$('shopbtn').onclick=()=>menu(`<b>MERCHANT MIRA</b><p>Health Potion · 40 LEV</p><p>Balance: ${S.lev} LEV</p><button id="buypot">BUY POTION</button> <button id="closeShop">CLOSE</button>`);
+document.addEventListener('click',e=>{if(e.target.id==='acceptq'){S.questAccepted=true;toast('Куестът е приет.');$('questbtn').click();save()}if(e.target.id==='claimq'&&S.questKills>=3&&!S.questClaimed){S.questClaimed=true;S.lev+=150;xp(100);hud();toast('Награда: +150 LEV и +100 EXP');$('questbtn').click();save()}if(e.target.id==='buypot'){if(S.lev>=40){S.lev-=40;S.potions++;hud();toast('Купи Health Potion');$('shopbtn').click();save()}else toast('Нямаш достатъчно LEV')}if(['closeq','closebag','closeShop'].includes(e.target.id))closeMenu()});
+$('savebtn').onclick=save;$('attack').onclick=attack;$('skill').onclick=skill;$('potion').onclick=potion;$('battle').onclick=()=>{S.battle=!S.battle;toast(S.battle?'Battle Mode активиран':'Battle Mode изключен')};
+$('worldbtn').onclick=()=>{S.zone=S.zone==='city'?'frontier':'city';S.zone==='city'?city():frontier();closeMenu();toast(S.zone==='city'?'Върна се в града':'Влезе в Corrupted Frontier');save()};
+const stick=$('stick'),nub=$('nub');function moveStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy)||1,m=42;if(l>m){dx=dx/l*m;dy=dy/l*m}joy={x:dx/m,y:dy/m};nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)moveStick(e)});['pointerup','pointercancel'].forEach(v=>stick.addEventListener(v,()=>{joy={x:0,y:0};nub.style.transform=''}));
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(.15,Math.min(1.05,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY}}});window.addEventListener('pointerup',()=>drag=null);
+buildPlayer();S.zone==='city'?city():frontier();hud();
+function loop(){requestAnimationFrame(loop);let fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),speed=S.battle?5.4:4.2,dx=joy.x,dz=-joy.y;player.position.x+=(fx*dz+rx*dx)*speed/60;player.position.z+=(fz*dz+rz*dx)*speed/60;if(dx||dz)player.rotation.y=Math.atan2(fx*dz+rx*dx,fz*dz+rz*dx);if(S.zone==='frontier'){enemies.forEach(e=>{let d=e.position.distanceTo(player.position);if(d<12&&d>1.7){e.position.x+=(player.position.x-e.position.x)*.003;e.position.z+=(player.position.z-e.position.z)*.003}if(d<1.65){S.hp=Math.max(0,S.hp-.025);if(S.hp===0){S.hp=100;player.position.set(0,0,5);toast('Победен си — върна се при входа.')}hud()}})}let look=new T.Vector3(player.position.x,1.1,player.position.z);camera.position.set(look.x+Math.sin(yaw)*dist*Math.cos(pitch),look.y+dist*Math.sin(pitch),look.z+Math.cos(yaw)*dist*Math.cos(pitch));camera.lookAt(look);renderer.render(scene,camera)}
+loop();window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script></body></html>
