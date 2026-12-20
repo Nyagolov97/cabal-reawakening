@@ -16,7 +16,7 @@ button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9
 #stick{position:absolute;left:18px;bottom:12px;width:116px;height:116px;border-radius:60px;background:#162b3b99;border:2px solid #90a5b4aa;pointer-events:auto;touch-action:none}
 #nub{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#a9bac8cc;border:2px solid #e5edf2}
 #actions{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(2,70px);gap:7px;pointer-events:auto}
-#actions button{height:48px}
+#actions button{height:48px}#top{max-width:76%;gap:4px}#top button{padding:8px 8px;font-size:10px}#modalBody button{margin:5px 4px 5px 0}#modalBody .entry{padding:9px 0;border-bottom:1px solid #506170;font-size:13px}
 #toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:#101923ee;padding:10px 16px;border:1px solid #9aafbd;border-radius:10px;display:none}
 #target{position:absolute;left:50%;top:74px;transform:translateX(-50%);text-align:center;min-width:160px;display:none}
 #hint{position:absolute;bottom:164px;left:12px;font-size:10px;color:#d4e0e8;background:#101923aa;padding:5px 8px;border-radius:7px}
@@ -32,7 +32,10 @@ button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9
  <div class="panel"><b id="hero">WARRIOR · Lv.1</b><div>HP <span id="hp">125/125</span></div><div class="bar"><div id="hpbar" class="fill"></div></div><div>MP <span id="mp">55/55</span></div><div class="bar"><div id="mpbar" class="fill mp"></div></div></div>
  <div class="panel" style="text-align:right">LEV <b id="lev">100</b><br>EXP <span id="xp">0/100</span><br><span id="zone">SANCTUARY</span></div>
 </div>
-<div id="top"><button id="world">CITY / FRONTIER</button><button id="class">CLASS</button><button id="save">SAVE</button></div>
+<div id="top"><button id="quest">QUEST</button><button id="inventory">BAG</button><button id="shop">SHOP</button><button id="world">CITY / FRONTIER</button><button id="class">CLASS</button><button id="save">SAVE</button></div>
+<div id="modal" style="display:none;position:absolute;z-index:8;inset:15% 6% 20%;background:#101923f2;border:1px solid #8296a7;border-radius:14px;padding:14px;overflow:auto;backdrop-filter:blur(8px)">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b id="modalTitle">MENU</b><button id="modalClose">CLOSE</button></div><div id="modalBody"></div>
+</div>
 <div id="target" class="panel"><b id="targetname">Corrupted Beast</b><div class="bar" style="width:160px"><div id="targetbar" class="fill"></div></div></div>
 <div id="toast"></div>
 <div id="hint">Джойстик: движение · Плъзни по света: камера</div>
@@ -80,17 +83,30 @@ function buildWorld(){
  if(zone==='frontier'){enemy=new THREE.Group();let eb=new THREE.Mesh(new THREE.DodecahedronGeometry(.8,1),mat(0x6d9c54));eb.position.y=1;enemy.add(eb);let eyes=new THREE.Mesh(new THREE.BoxGeometry(.6,.12,.1),mat(0xff4c35));eyes.position.set(0,1.35,.72);enemy.add(eyes);scene.add(enemy);enemy.position.set(3,0,-5);enemyHP=80;targetEnemy=enemy;$('target').style.display='block';$('targetbar').style.width='100%'}else{$('target').style.display='none';enemy=null}
  $('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
 }
-function attack(skill=false){if(zone!=='frontier'||!enemy){toast('Няма противник наблизо.');return}let now=performance.now();if(now-lastAttack<(skill?950:450))return;lastAttack=now;if(skill&&S.mp<15){toast('Недостатъчно MP');return}let dmg=skill?42+classes[active].atk:18+classes[active].atk;if(skill)S.mp-=15;enemyHP-=dmg;enemy.scale.setScalar(1.08);setTimeout(()=>enemy&&enemy.scale.setScalar(1),100);$('targetbar').style.width=Math.max(0,enemyHP/80*100)+'%';if(enemyHP<=0){scene.remove(enemy);enemy=null;$('target').style.display='none';S.kills++;S.lev+=25;S.xp+=35;if(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;toast('LEVEL UP!')}else toast('Победа! +25 LEV · +35 EXP');save()}else toast(skill?classes[active].skill:'Удар');updateHud()}
-$('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('battle').onclick=()=>{S.battle=!S.battle;toast(S.battle?'Battle Mode ON':'Battle Mode OFF')};$('potion').onclick=()=>{if(S.potions>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
+function attack(skill=false){if(zone!=='frontier'||!enemy){toast('Няма противник наблизо.');return}let now=performance.now();if(now-lastAttack<(skill?950:450))return;lastAttack=now;if(skill&&S.mp<15){toast('Недостатъчно MP');return}let dmg=skill?42+classes[active].atk:18+classes[active].atk;if(skill)S.mp-=15;enemyHP-=dmg;enemy.scale.setScalar(1.08);setTimeout(()=>enemy&&enemy.scale.setScalar(1),100);$('targetbar').style.width=Math.max(0,enemyHP/80*100)+'%';if(enemyHP<=0){scene.remove(enemy);enemy=null;$('target').style.display='none';S.kills=(S.kills||0)+1;S.lev+=25;S.xp+=35;if(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;toast('LEVEL UP!')}else toast('Победа! +25 LEV · +35 EXP');save()}else toast(skill?classes[active].skill:'Удар');updateHud()}
+$('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('battle').onclick=()=>{S.battle=!S.battle;toast(S.battle?'Battle Mode ON':'Battle Mode OFF')};$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
 $('world').onclick=()=>{zone=zone==='city'?'frontier':'city';buildWorld();toast(zone==='city'?'В града':'В Frontier')};
-$('class').onclick=()=>{let names=Object.keys(classes),choice=prompt('Избери клас:\\n'+names.map((n,i)=>(i+1)+'. '+n+(roster[n]?' (запазен)':' (нов)')).join('\\n')+'\\nВъведи номер 1–6');let n=names[Number(choice)-1];if(!n)return;roster[active]=S;active=n;S=roster[n]||fresh(n);zone='city';buildWorld();updateHud();save();toast('Герой: '+active)};
+function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
+function closeModal(){$('modal').style.display='none'}
+$('modalClose').onclick=closeModal;
+$('class').onclick=()=>{let body=Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
+$('quest').onclick=()=>openModal('QUEST LOG',`<div class="entry"><b>First Hunt</b><p>Победи 3 Corrupted Beasts.</p><p>Прогрес: ${S.kills||0}/3</p><p>Награда: 150 LEV и 100 EXP</p><button id="acceptQuest">ПРИЕМИ ЗАДАЧАТА</button><button id="claimQuest">ПОЛУЧИ НАГРАДА</button></div>`);
+$('inventory').onclick=()=>{let items=S.inventory||['Rusty Sword','Apprentice Armor','Traveler Amulet'];openModal('INVENTORY',items.map(n=>`<div class="entry">${n}</div>`).join('')||'Инвентарят е празен.')};
+$('shop').onclick=()=>openModal('MERCHANT',`<div class="entry">Health Potion · 40 LEV <button id="buyPotion">КУПИ</button></div><div class="entry">Iron Sword · 180 LEV <button id="buySword">КУПИ</button></div><div class="entry">Guard Armor · 160 LEV <button id="buyArmor">КУПИ</button></div>`);
+$('modalBody').addEventListener('click',e=>{
+ if(e.target.dataset.pickclass){let n=e.target.dataset.pickclass;if(n!==active){roster[active]=S;active=n;S=roster[n]||fresh(n);zone='city';buildWorld();updateHud();save();toast(roster[n]?'Героят е зареден':'Нов герой: '+n)}closeModal()}
+ if(e.target.id==='acceptQuest'){S.questAccepted=true;toast('Задачата е приета');save();closeModal()}
+ if(e.target.id==='claimQuest'){if((S.kills||0)>=3&&!S.questClaimed){S.questClaimed=true;S.lev+=150;S.xp+=100;updateHud();save();toast('Награда: 150 LEV · 100 EXP')}else toast('Първо победи 3 противника');closeModal()}
+ if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
+ if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){S.lev-=price;S.inventory=S.inventory||[];S.inventory.push(e.target.id==='buySword'?'Iron Sword':'Guard Armor');updateHud();save();toast('Предметът е купен')}else toast('Недостатъчно LEV')}
+});
 $('save').onclick=save;
 const stick=$('stick'),nub=$('nub');let stickId=null;
 function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy)||1,m=40;if(l>m){dx=dx/l*m;dy=dy/l*m}joy={x:dx/m,y:dy/m};nub.style.transform=`translate(${dx}px,${dy}px)`}
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId===stickId){stickId=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 rendererDomSetup();
 function rendererDomSetup(){let el=root;el.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS'&&e.clientX>130){drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)}});el.addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*.006;camDist=Math.max(4,Math.min(10,camDist+(e.clientY-drag.y)*.01));drag={x:e.clientX,y:e.clientY}}});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null)}
-function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(player){if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));let right=new THREE.Vector3(forward.z,0,-forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(player){if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(-forward.z,0,forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
  if(enemy&&zone==='frontier'){let d=enemy.position.distanceTo(player.position);if(d>2.2){let v=player.position.clone().sub(enemy.position).normalize();enemy.position.addScaledVector(v,dt*.7)}}
  renderer.render(scene,camera)}}
