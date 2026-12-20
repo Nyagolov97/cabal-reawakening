@@ -1,7 +1,12 @@
-CABAL: Reawakening v0.8 — Equipment & Progression
+CABAL: Reawakening v0.9 — Classes & Skills
 
-Ново: екипировка с три слота (weapon/armor/amulet), ATK/DEF/MAX HP характеристики, предмети с различна рядкост, случайни предмети от чудовища и покупки при Merchant Mira. Екипировката влияе на щетите, входящите щети и максималното HP.
+Добавено:
+- Избор между Warrior, Blader, Wizard, Force Archer, Force Shielder и Force Blader от бутона CLASS.
+- Различни базови ATK / DEF / HP / MP за всеки клас.
+- Различно име и поведение на специалното умение.
+- Различен обхват и скорост на обикновената атака за част от класовете.
+- Force Shielder възстановява HP със специалното си умение.
+- Нивата увеличават базовите характеристики.
 
-Качване: разархивирай ZIP и качи съдържанието в root на GitHub repo cabal-reawakening, замени файловете и Commit changes. След публикуване презареди сайта.
-
-Това е локален single-player прототип с Canvas псевдо-3D графика.
+Инсталиране: разархивирай и качи всички файлове в root на GitHub repo cabal-reawakening, замени старите и натисни Commit changes.
+Забележка: това е локален single-player прототип; класовете и уменията са първа playable имплементация, не пълната оригинална Cabal система.
