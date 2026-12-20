@@ -1,7 +1,14 @@
-CABAL: Reawakening v0.5 Offline Visual Build
+CABAL: Reawakening — v0.7 Combat & Quest
 
-Replace the existing repository root files with index.html, manifest.webmanifest, sw.js and icon.svg.
+Нови механики:
+- Активиране на задачата First Hunt при NPC/QUEST менюто.
+- Задачата брои убийства само след приемането ѝ.
+- Награда след 3 убийства: 150 LEV + 100 EXP.
+- Автоматично избиране и визуално маркиране на най-близкото чудовище.
+- Реално приближаване и атаки на чудовищата с интервал между ударите.
+- По-ясна обратна връзка при удар, убийство и качване на ниво.
+- Поправено отчитане на убийствата от специалното умение.
 
-This build uses a lightweight Canvas pseudo-3D/isometric renderer drawn locally in the page. It does not load Three.js or any external graphics library, so the world should appear even on weak internet. This is a temporary offline graphics fallback, not the full 3D engine. Touch joystick, camera drag, city/frontier switch, attack, skill, battle mode, potion, quest, inventory/shop and local save are included as prototype features.
+Инсталиране: разархивирай и качи всички файлове директно в root на GitHub repo cabal-reawakening, замени старите и Commit changes.
 
-After upload, wait for GitHub Pages and refresh. If an older page remains, clear Chrome site data for the Pages address and reopen.
+Това е браузърен single-player прототип с Canvas псевдо-3D графика. Не е завършена онлайн MMORPG.
