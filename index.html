@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — Android 3D</title>
+<title>CABAL: Reawakening — Android 3D v3.4</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -118,10 +118,10 @@ const QUESTS=[
 ];
 
 let roster={};try{roster=JSON.parse(localStorage.getItem('cabal-roster-v10')||'{}')||{}}catch(e){}
-let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,battleUntil:0,sp:0,questAccepted:false,questClaimed:false,questState:{},activeQuestId:null,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
+let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,gender:'male',level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,battleUntil:0,sp:0,questAccepted:false,questClaimed:false,questState:{},activeQuestId:null,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
 try{active=localStorage.getItem('cabal-active-v11')||'Warrior'}catch(e){}
 S=roster[active]||fresh(active);
-S={...fresh(active),...S};
+S={...fresh(active),...S};S.gender=S.gender||'male';
 S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Armor'];
 // Migrate legacy string entries to unique item instances, so duplicate copies are tracked separately.
 S.inventory=S.inventory.map((it,i)=>typeof it==='string'?{id:'item-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,7),name:it}:it);
@@ -150,7 +150,7 @@ if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.que
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
-let scene,camera,renderer,player,enemy,ground,enemies=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
@@ -249,20 +249,101 @@ function buildWorld(){
   let rootMesh=new THREE.Mesh(new THREE.CylinderGeometry(.08,.22,1.15,6),mat(0x4b3b30));rootMesh.position.set(x+.38,.18,z);rootMesh.rotation.z=Math.PI/2;scene.add(rootMesh);
  }
  for(let i=0;i<48;i++){let x=(rand()-.5)*92,z=-28-rand()*94;if(Math.abs(x)<5)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+rand()*.8,1),mat(0x56605c,.95));rock.position.set(x,.25,z);rock.scale.y=.55;rock.castShadow=true;scene.add(rock)}
- // Hero silhouette and articulated limbs; equipped armor/weapon are layered over this base.
+ // v3.4: original hierarchical humanoid bone rig. Mesh parts are parented to bones;
+ // the Skeleton is kept on the character for later GLTF/skinned-mesh migration.
  player=new THREE.Group();
- let body=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.82,8,16),mat(classes[active].color,.48,.32));body.position.y=1.28;body.castShadow=true;player.add(body);
- let head=new THREE.Mesh(new THREE.SphereGeometry(.225,24,18),mat(0xd0aa8e,.72));head.position.y=2.05;head.castShadow=true;player.add(head);
- let neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.22,12),mat(0xb58d75));neck.position.y=1.83;player.add(neck);
+ const female=S.gender==='female';
+ const skin=mat(0xd0aa8e,.72),bodyMat=mat(classes[active].color,.48,.32);
+ const rigRoot=new THREE.Bone();rigRoot.name='Root';rigRoot.position.y=0;player.add(rigRoot);
+ const pelvis=new THREE.Bone();pelvis.name='Hips';pelvis.position.y=.82;rigRoot.add(pelvis);
+ const spine=new THREE.Bone();spine.name='Spine';spine.position.y=.12;pelvis.add(spine);
+ const chestBone=new THREE.Bone();chestBone.name='Chest';chestBone.position.y=.48;spine.add(chestBone);
+ const neckBone=new THREE.Bone();neckBone.name='Neck';neckBone.position.y=.42;chestBone.add(neckBone);
+ const headBone=new THREE.Bone();headBone.name='Head';headBone.position.y=.16;neckBone.add(headBone);
+ function boneMesh(parent,geometry,material,pos,scale){const m=new THREE.Mesh(geometry,material);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;parent.add(m);return m}
+ // torso, neck and head follow the central bone chain
+ // v3.5: torso is a real weighted SkinnedMesh, deforming across the hips/spine/chest joints.
+ // Neck and head skin are included in the weighted limb/head SkinnedMesh below.
+ const hairMat=mat(female?0x382536:0x252b35,.88);
+ boneMesh(headBone,new THREE.SphereGeometry(female?.235:.23,20,14),hairMat,[0,.245,-.015],[1,.62,1.04]);
+ if(female)boneMesh(headBone,new THREE.CapsuleGeometry(.065,.34,5,8),hairMat,[0,-.04,-.19],[1,1,1]);
+ const eyeMat=new THREE.MeshStandardMaterial({color:0x18202b,roughness:.4});
+ for(const side of [-1,1])boneMesh(headBone,new THREE.SphereGeometry(.022,8,8),eyeMat,[side*.078,.135,.194]);
+ const bones=[rigRoot,pelvis,spine,chestBone,neckBone,headBone],arms=[],legs=[];
  for(const side of [-1,1]){
-  let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.58,5,10),mat(0x283746,.55,.3));arm.position.set(side*.43,1.25,0);arm.rotation.z=side*.12;arm.castShadow=true;player.add(arm);
-  let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.62,5,10),mat(0x222d39,.72,.18));leg.position.set(side*.17,.48,0);leg.castShadow=true;player.add(leg);
-  let boot=new THREE.Mesh(new THREE.BoxGeometry(.27,.2,.42),mat(0x171f2b,.58,.22));boot.position.set(side*.17,.13,.08);player.add(boot);
+  const shoulder=new THREE.Bone();shoulder.name=side<0?'LeftShoulder':'RightShoulder';shoulder.position.set(side*(female?.36:.43),.34,0);chestBone.add(shoulder);
+  const elbow=new THREE.Bone();elbow.name=side<0?'LeftElbow':'RightElbow';elbow.position.y=-.32;shoulder.add(elbow);
+  const wrist=new THREE.Bone();wrist.name=side<0?'LeftWrist':'RightWrist';wrist.position.y=-.30;elbow.add(wrist);
+  // Arm skin geometry is generated as a weighted SkinnedMesh after skeleton creation.
+  arms.push({pivot:shoulder,side,elbow,wrist});bones.push(shoulder,elbow,wrist);
+  const thigh=new THREE.Bone();thigh.name=side<0?'LeftThigh':'RightThigh';thigh.position.set(side*.17,-.05,0);pelvis.add(thigh);
+  const knee=new THREE.Bone();knee.name=side<0?'LeftKnee':'RightKnee';knee.position.y=-.34;thigh.add(knee);
+  const ankle=new THREE.Bone();ankle.name=side<0?'LeftAnkle':'RightAnkle';ankle.position.y=-.32;knee.add(ankle);
+  // Leg skin geometry is generated as a weighted SkinnedMesh after skeleton creation.
+  legs.push({pivot:thigh,side,knee,ankle});bones.push(thigh,knee,ankle);
  }
+ const skeleton=new THREE.Skeleton(bones);skeleton.calculateInverses();
+ // Build a continuous torso surface and assign blended vertex weights to Hips, Spine and Chest.
+ const torsoGeo=new THREE.CapsuleGeometry(female?.285:.32,female?.72:.82,12,24);
+ torsoGeo.scale(female?.92:1,1,1);torsoGeo.translate(0,1.34,0);
+ const pos=torsoGeo.getAttribute('position'),skinIndices=[],skinWeights=[];
+ const hipsIdx=bones.indexOf(pelvis),spineIdx=bones.indexOf(spine),chestIdx=bones.indexOf(chestBone);
+ for(let i=0;i<pos.count;i++){
+  const y=pos.getY(i);let h=0,sp=0,ch=0;
+  if(y<1.05){h=.78;sp=.22}
+  else if(y<1.34){const t=(y-1.05)/.29;h=.78*(1-t);sp=.22+.58*t;ch=.20*t}
+  else if(y<1.62){const t=(y-1.34)/.28;sp=.80*(1-t);ch=.20+.80*t}
+  else{ch=1}
+  const sum=h+sp+ch;skinIndices.push(hipsIdx,spineIdx,chestIdx,0);skinWeights.push(h/sum,sp/sum,ch/sum,0);
+ }
+ torsoGeo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
+ torsoGeo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
+ const torso=new THREE.SkinnedMesh(torsoGeo,bodyMat);torso.name='Warrior_Weighted_Torso';torso.castShadow=true;torso.receiveShadow=true;player.add(torso);torso.bind(skeleton);
+ // v3.6: add a second continuous skinned surface for the neck, head, arms and legs.
+ // Each vertex is weighted to the bone that owns that anatomical segment; joints
+ // remain hierarchical and the meshes deform through the same Skeleton as the torso.
+ player.updateMatrixWorld(true);
+ const limbParts=[];
+ function addSkinPart(bone,geometry,offset=[0,0,0]){
+   const g=geometry.clone();
+   const local=new THREE.Matrix4().makeTranslation(offset[0],offset[1],offset[2]);
+   g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bone.matrixWorld,local));
+   limbParts.push({bone,g});
+ }
+ addSkinPart(neckBone,new THREE.CylinderGeometry(.085,.11,.2,14),[0,.02,0]);
+ addSkinPart(headBone,new THREE.SphereGeometry(female?.215:.225,24,18),[0,.12,0]);
+ for(const a of arms){
+   addSkinPart(a.pivot,new THREE.CapsuleGeometry(.105,.32,5,10),[0,-.17,0]);
+   addSkinPart(a.elbow,new THREE.CapsuleGeometry(.085,.27,5,10),[0,-.14,0]);
+   addSkinPart(a.wrist,new THREE.SphereGeometry(.09,10,8),[0,0,0]);
+ }
+ for(const l of legs){
+   addSkinPart(l.pivot,new THREE.CapsuleGeometry(.13,.32,5,10),[0,-.17,0]);
+   addSkinPart(l.knee,new THREE.CapsuleGeometry(.105,.28,5,10),[0,-.15,0]);
+   addSkinPart(l.ankle,new THREE.BoxGeometry(.27,.2,.42),[0,-.05,.08]);
+ }
+ const allPos=[],allNorm=[],allIndex=[],allWeights=[],allFaces=[];let vertexOffset=0;
+ for(const part of limbParts){
+   const g=part.g,pa=g.getAttribute('position'),na=g.getAttribute('normal'),idx=g.index?g.index.array:null,boneIndex=bones.indexOf(part.bone);
+   for(let i=0;i<pa.count;i++){
+     allPos.push(pa.getX(i),pa.getY(i),pa.getZ(i));allNorm.push(na.getX(i),na.getY(i),na.getZ(i));
+     allIndex.push(boneIndex,0,0,0);allWeights.push(1,0,0,0);
+   }
+   if(idx){for(let i=0;i<idx.length;i++)allFaces.push(idx[i]+vertexOffset)}else{for(let i=0;i<pa.count;i+=3)allFaces.push(i+vertexOffset,i+1+vertexOffset,i+2+vertexOffset)}
+   vertexOffset+=pa.count;
+ }
+ const limbGeo=new THREE.BufferGeometry();
+ limbGeo.setAttribute('position',new THREE.Float32BufferAttribute(allPos,3));
+ limbGeo.setAttribute('normal',new THREE.Float32BufferAttribute(allNorm,3));
+ limbGeo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(allIndex,4));
+ limbGeo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(allWeights,4));limbGeo.setIndex(allFaces);
+ const limbSkin=new THREE.SkinnedMesh(limbGeo,skin);limbSkin.name='Warrior_Weighted_Limbs_Head';limbSkin.castShadow=true;limbSkin.receiveShadow=true;player.add(limbSkin);limbSkin.bind(skeleton);
+ player.userData.skeleton=skeleton;player.userData.skinnedMeshes=[torso,limbSkin];player.userData.bones=Object.fromEntries(bones.map(b=>[b.name,b]));
+ player.userData.limbRig={arms,legs,body:spine};player.userData.combatAnim={type:'',until:0,hitUntil:0};
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
  zone='city';S.zone='city';
- enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;
+ enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
 }
 
@@ -273,7 +354,7 @@ function spawnOne(x,z,index=0){
  let eyes=new THREE.Mesh(new THREE.BoxGeometry(.55,.12,.1),mat(0xff4938));
  eyes.position.set(0,1.32,.68);mob.add(eyes);
  let hp=90+(S.level-1)*8;
- mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast'};
+ mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body,dead:false};
  mob.position.set(x,0,z);scene.add(mob);enemies.push(mob);return mob;
 }
 function spawnWave(count=5){
@@ -309,13 +390,14 @@ function attack(skill=false){
  if(d>3.6){toast('Приближи се до '+enemy.userData.kind+' · '+d.toFixed(1)+' m');return}
  let now=performance.now();if(now-lastAttack<(skill?900:380))return;lastAttack=now;
  if(skill&&S.mp<15){toast('Недостатъчно MP');return}
+ if(player&&player.userData.combatAnim){player.userData.combatAnim.type=skill?'skill':'attack';player.userData.combatAnim.until=now+(skill?720:460)}
  let dmg=(skill?48:26)+characterStats().atk+(S.battle?8:0);
  if(skill)S.mp-=15;
- enemy.userData.hp-=dmg;enemyHP=enemy.userData.hp;S.sp=Math.min(100,(S.sp||0)+(skill?10:6));
- enemy.scale.setScalar(1.13);setTimeout(()=>{if(enemy)enemy.scale.setScalar(1)},90);
+ enemy.userData.hp-=dmg;enemyHP=enemy.userData.hp;enemy.userData.hitUntil=now+240;enemy.userData.hitScale=1.22;S.sp=Math.min(100,(S.sp||0)+(skill?10:6));
+ enemy.scale.setScalar(1.13);
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
  if(enemy.userData.hp<=0){
-  let defeated=enemy,defeatedKind=defeated.userData.kind;scene.remove(defeated);enemies=enemies.filter(m=>m!==defeated);
+  let defeated=enemy,defeatedKind=defeated.userData.kind;defeated.userData.dead=true;defeated.userData.deathAt=performance.now();dyingEnemies.push(defeated);enemies=enemies.filter(m=>m!==defeated);
   S.kills=(S.kills||0)+1;S.sp=Math.min(100,(S.sp||0)+18);registerQuestKill(defeatedKind);
   dropLoot();S.lev+=25;addXP(35);toast('Победа! +25 LEV · +35 EXP');
   if(enemies.length){selectNearestEnemy()}else{enemy=null;$('target').style.display='none';toast('Групата е победена! Следва нова вълна.')}
@@ -330,13 +412,13 @@ $('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('bat
 };$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
 $('world').onclick=()=>{
  if(zone==='city'){player.position.set(0,0,-34);zone='frontier';if(!enemies.length)spawnWave(5);toast('Пътуване до Corrupted Frontier')}
- else{player.position.set(0,0,5);zone='city';enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;$('target').style.display='none';toast('Връщане в The Last Sanctuary')}
+ else{player.position.set(0,0,5);zone='city';enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Връщане в The Last Sanctuary')}
  S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';save(false)
 };
 function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
 function closeModal(){$('modal').style.display='none'}
 $('modalClose').onclick=closeModal;
-$('class').onclick=()=>{let body=Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
+$('class').onclick=()=>{let body=`<div class="entry"><b>ВЪНШЕН ВИД</b><p>Избери мъжки или женски персонаж. Настройката се запазва за всеки клас.</p><button data-gender="male">${S.gender==='male'?'✓ ':''}МЪЖКИ</button><button data-gender="female">${S.gender==='female'?'✓ ':''}ЖЕНСКИ</button></div>`+Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
 function questStatus(q){let st=S.questState[q.id];if(st.claimed)return 'Наградата е получена';if(st.completed)return 'Завършена · чака награда';if(st.accepted)return 'Активна';return 'Налична'}
 function renderQuestLog(){
  let cards=QUESTS.map(q=>{let st=S.questState[q.id],progress=Math.min(q.target,st.progress||0),pct=Math.round(progress/q.target*100);
@@ -359,6 +441,7 @@ $('inventory').onclick=()=>{
 $('character').onclick=()=>{let c=characterStats(),g=gearStats();openModal('CHARACTER STATUS',`<div class="statgrid"><div class="stat">CLASS<br><b>${active}</b></div><div class="stat">LEVEL<br><b>${S.level}</b></div><div class="stat">HP<br><b>${Math.ceil(S.hp)} / ${c.hp}</b></div><div class="stat">MP<br><b>${Math.ceil(S.mp)} / ${c.mp}</b></div><div class="stat">ATTACK<br><b>${c.atk}</b> <small>(gear +${g.atk})</small></div><div class="stat">DEFENSE<br><b>${c.def}</b> <small>(gear +${g.def})</small></div><div class="stat">EXP<br><b>${S.xp}/${S.level*100}</b></div><div class="stat">LEV<br><b>${S.lev}</b></div></div><h3>Equipped</h3><p>Weapon: ${S.equipment?.weapon||'—'}</p><p>Armor: ${S.equipment?.armor||'—'}</p><p>Accessory: ${S.equipment?.accessory||'—'}</p>`)}
 $('shop').onclick=()=>openModal('MERCHANT',`<div class="entry">Health Potion · 40 LEV <button id="buyPotion">КУПИ</button></div><div class="entry">Iron Sword · 180 LEV <button id="buySword">КУПИ</button></div><div class="entry">Guard Armor · 160 LEV <button id="buyArmor">КУПИ</button></div>`);
 $('modalBody').addEventListener('click',e=>{
+ if(e.target.dataset.gender){S.gender=e.target.dataset.gender;roster[active]=S;buildWorld();save(false);$('class').click();toast(S.gender==='female'?'Избран женски персонаж':'Избран мъжки персонаж')}
  if(e.target.dataset.deathchoice){
   const choice=e.target.dataset.deathchoice;
   S.pendingDeath=false;
@@ -449,27 +532,40 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04
   if(S.mp<classes[active].mp){S.mp=Math.min(classes[active].mp,S.mp+1.5*dt);hudTick+=dt;if(hudTick>=.25){hudTick=0;updateHud()}}
   saveTick+=dt;if(saveTick>=10){saveTick=0;save(false)}
   if(S.battle&&S.battleUntil&&Date.now()>=S.battleUntil){S.battle=false;S.battleUntil=0;updateHud();save(false);toast('Battle Mode ended')}
-let mx=joy.x,my=joy.y;
+let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(keys.KeyW||keys.ArrowUp)my+=1;if(keys.KeyS||keys.ArrowDown)my-=1;
  const moveLen=Math.hypot(mx,my);if(moveLen>1){mx/=moveLen;my/=moveLen}
  if(moveLen>.01){
+  movingNow=true;
   let speed=(S.battle?5.2:3.6)*(sprinting||keys.ShiftLeft||keys.ShiftRight?1.55:1);
   let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(-forward.z,0,forward.x);
   player.position.addScaledVector(right,mx*speed*dt);player.position.addScaledVector(forward,my*speed*dt);
   player.rotation.y=Math.atan2(right.x*mx-forward.x*my,right.z*mx-forward.z*my);
+ }
+ const rig=player.userData.limbRig;
+ if(rig){const gait=movingNow?Math.sin(animTime*(sprinting||keys.ShiftLeft||keys.ShiftRight?13:9))*.62:Math.sin(animTime*2.2)*.035;
+  rig.legs.forEach(({pivot,side})=>{pivot.rotation.x=gait*side});
+  rig.arms.forEach(({pivot,side})=>{pivot.rotation.x=-gait*side*.72;pivot.rotation.z=side*.10+(movingNow?0:Math.sin(animTime*1.8)*.015)});
+  const combat=player.userData.combatAnim,now=performance.now();
+  if(combat&&combat.until>now){const progress=1-(combat.until-now)/(combat.type==='skill'?720:460);const swing=Math.sin(Math.min(1,progress)*Math.PI);if(combat.type==='skill'){rig.arms.forEach(({pivot,side})=>{pivot.rotation.x-=swing*1.65;pivot.rotation.z+=side*swing*.38});rig.body.rotation.y=Math.sin(progress*Math.PI)*.22}else{const arm=rig.arms[1];if(arm){arm.pivot.rotation.x-=swing*2.15;arm.pivot.rotation.z+=swing*.28}}}
+  else if(rig.body)rig.body.rotation.y*=.82;
  }
  player.position.x=Math.max(-82,Math.min(82,player.position.x));player.position.z=Math.max(-128,Math.min(48,player.position.z));
  const nextZone=player.position.z < -24?'frontier':'city';
  if(nextZone!==zone){
   zone=nextZone;S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
   if(zone==='frontier'){spawnWave(5);toast('Навлезе в Corrupted Frontier')}
-  else{enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;$('target').style.display='none';toast('Пристигна в The Last Sanctuary')}
+  else{enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Пристигна в The Last Sanctuary')}
   save(false);
  }
+ // Brief enemy hit reaction and readable death fall; defeated enemies cannot attack.
+ const frameNow=performance.now();
+ for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
+ for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
  if(zone==='frontier'&&enemies.length){
- for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);let d=mob.position.distanceTo(player.position);
+ for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;mob.position.y=Math.sin(mob.userData.phase)*.055;mob.rotation.y=Math.sin(mob.userData.phase*.45)*.08;let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z)}
   else if(!S.pendingDeath&&performance.now()-mob.userData.hitAt>1900){
   mob.userData.hitAt=performance.now();

@@ -1,19 +1,7 @@
-CABAL: Reawakening Android v2.2 — Realistic Visual Pass
+CABAL: Reawakening v3.6 – Warrior Full Body Skinning
 
-Визуални подобрения:
-- По-естествено осветление, ACES tone mapping, цветово пространство sRGB и меки сенки.
-- Процедурна текстура на терена вместо едноцветна равнина.
-- Градски сгради с прозорци, рамки, врати и корнизи.
-- Гора с по-естествени стволове, клони и многослойни корони.
-- Противници с тяло, глава, челюст, очи, уши, четири крака и гръбни шипове.
-- По-човешки пропорции на героя: глава, коса, шия, ръце, крака и ботуши.
-- Запазени са HUD, куестове, инвентар, екипировка, MP/SP и Battle Mode.
-- Оптимизирано за телефон с pixel ratio до 1.35.
+This update extends the existing Three.js Skeleton with a second SkinnedMesh containing the neck, head, arms and legs. Vertices are weighted to their owning bones and share the same Skeleton as the torso. Existing gameplay, controls, UI, and classic fallback are retained.
 
-Проверки:
-- JavaScript syntax check.
-- Проверка за липсващи DOM ID references.
-Не е извършен пълен реален Android/browser gameplay тест.
-Това е процедурен визуален ъпгрейд, не замества финални професионални 3D модели и анимации.
+Install: upload the contents of this folder to the root of the GitHub Pages repository and replace the previous files.
 
-Качване: замени всички файлове в root на GitHub Pages с файловете от архива, Commit changes и презареди.
+Validation: JavaScript syntax checked with Node. This is a procedural prototype, not a professionally authored GLB character; armor and facial/hair details remain separate meshes. Test on target Android/PC browsers before release.
