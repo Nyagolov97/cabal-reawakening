@@ -277,7 +277,7 @@ function makeBarkTexture(){
 }
 
 
-// v6.5: load the portal and forest details. The isolated Highland Trail terrain
+// v6.6: larger portal and sanctuary buildings; preserve Android-only build. The isolated Highland Trail terrain
 // patch is intentionally omitted; procedural ground stays continuous.
 // Procedural scenery remains
 // underneath as a fallback if a model is missing or fails to load.
@@ -290,7 +290,7 @@ async function loadWorldAssets(){
  const group=new THREE.Group();group.name='LicensedWorldAssets';importedWorldGroup=group;scene.add(group);
  const loader=new GLTFLoader();
  const items=[
-  {file:'assets/world/mossgate-passage.glb',position:[0,0,-28],scale:1.75,rotationY:0},
+  {file:'assets/world/mossgate-passage.glb',position:[0,0,-28],scale:2.8,rotationY:0},
   // Highland Trail is intentionally not instanced: its source GLB contains a
   // self-contained raised terrain island, which caused the visible cut-off slab.
   // The continuous procedural ground and road remain the walkable world surface.
@@ -344,16 +344,17 @@ function buildWorld(){
  // Sanctuary buildings clustered around the southern plaza.
  const stone=[0x59636c,0x6b6259,0x4c5d6b,0x776b5b];
  for(let i=0;i<10;i++){
-  const side=i%2?1:-1,row=Math.floor(i/2),x=side*(11+(row%2)*3),z=34-row*10;
-  const w=7+(i%3),h=7+(i%4)*1.8,d=7+(i%2)*2;
+  const side=i%2?1:-1,row=Math.floor(i/2),x=side*(19+(row%2)*5),z=36-row*14;
+  // v6.6: larger sanctuary architecture, with wider spacing around the road.
+  const w=13+(i%3)*2,h=15+(i%4)*3,d=12+(i%2)*3;
   let b=box(w,h,d,stone[i%stone.length],x,h/2,z);b.castShadow=true;b.receiveShadow=true;
-  let roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,3.8,4),mat(0x293746,.7,.25));roof.position.set(x,h+1.6,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
-  // Recessed-looking windows and warm interior glow.
-  for(const sideX of [-1,1])for(let wy=2.5;wy<h-1;wy+=2.6){
-   let win=new THREE.Mesh(new THREE.PlaneGeometry(.85,1.15),new THREE.MeshStandardMaterial({color:0x9cc7d5,emissive:0x24495b,emissiveIntensity:.42,roughness:.3}));
+  let roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,6.4,4),mat(0x293746,.7,.25));roof.position.set(x,h+2.7,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
+  // Larger windows and doors, scaled with the architecture.
+  for(const sideX of [-1,1])for(let wy=4.5;wy<h-2;wy+=4.4){
+   let win=new THREE.Mesh(new THREE.PlaneGeometry(1.6,2.1),new THREE.MeshStandardMaterial({color:0x9cc7d5,emissive:0x24495b,emissiveIntensity:.42,roughness:.3}));
    win.position.set(x+sideX*(w/2+.012),wy,z+(i%2?d*.2:-d*.2));win.rotation.y=sideX*Math.PI/2;scene.add(win);
   }
-  let door=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.4,.12),mat(0x332b28,.75,.08));door.position.set(x,h>8?1.2:1.15,z+d/2+.08);scene.add(door);
+  let door=new THREE.Mesh(new THREE.BoxGeometry(2.4,4.4,.18),mat(0x332b28,.75,.08));door.position.set(x,2.2,z+d/2+.1);scene.add(door);
  }
  // Plaza fountain and a luminous sanctuary crystal.
  let fountain=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.9,.75,32),mat(0x899da6,.3,.45));fountain.position.set(0,.38,16);fountain.castShadow=true;scene.add(fountain);

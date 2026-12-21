@@ -1,0 +1,6 @@
+CABAL: Reawakening Android v6.6
+- Replace only the repository-root index.html with this index.html.
+- Do not upload or delete assets, classic.html, or any other existing files.
+- This build enlarges the Mossgate portal to 2.8x and expands the sanctuary buildings, doors, and windows while moving buildings farther from the road.
+- Desktop/classic version is untouched.
+- Syntax checked; not visually tested on a device.
