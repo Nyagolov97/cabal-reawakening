@@ -47,3 +47,26 @@
 - Stops walk/run clips immediately when joystick/keyboard movement stops.
 - Captures and restores the imported skeleton's bind pose while idle, preventing continued locomotion at rest.
 - The supplied GLB assets are unchanged and are intentionally excluded from this ZIP; keep the existing `assets/characters/` folder in GitHub.
+
+
+## v5.6 – Arctic Wolf enemy prototype
+- Adds the supplied rigged Arctic Wolf GLB under `assets/creatures/arctic-wolf-rigged.glb`.
+- Replaces the old primitive enemy appearance with the wolf model, retaining a temporary fallback while the asset loads.
+- Normalizes wolf height to about 0.92 game units for a natural animal scale.
+- Uses idle, run, and death animation clips; enemies run toward the player and return to idle at attack distance.
+- Existing `assets/characters/` files are unchanged and are not included in this package.
+
+
+## v5.7 – character proportions, idle motion, and wolf update
+- Reduced imported player model height to 1.05 world units and reframed the third-person camera.
+- Uses double-sided materials for imported character meshes to reduce missing surfaces caused by inconsistent face winding.
+- Replaces the frozen standing pose with subtle procedural idle breathing/sway; walk/run remain input-driven.
+- Fixes a missing brace in the v5.6 enemy update loop that prevented the module from parsing.
+- Keeps the existing GLB assets. The ZIP includes only the newly added wolf asset under assets/creatures; keep assets/characters unchanged in GitHub.
+
+
+## v5.8 – remove the extra legacy character
+- Completely removes the old procedural player hierarchy when the imported GLB finishes loading.
+- Also removes old procedural armor/gear meshes that were mistakenly preserved as `gearVisual` and could appear as the green capsule/second body.
+- Leaves the imported male/female GLB as the only visible character.
+- No assets were changed; keep the existing `assets/characters/` and `assets/creatures/` folders in GitHub.

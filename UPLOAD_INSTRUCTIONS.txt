@@ -1,0 +1,19 @@
+CABAL: Reawakening – Full package v5.8
+
+Upload the CONTENTS of this folder to the ROOT of the GitHub repository:
+Nyagolov97/cabal-reawakening
+
+Replace these existing files when prompted:
+- index.html
+- classic.html
+- README.md
+
+Add these folders/files (or merge with existing folders, keeping the exact paths):
+- assets/characters/man-base-character-rigged.glb
+- assets/characters/woman-base-character-rigged.glb
+- assets/creatures/arctic-wolf-rigged.glb
+
+Do not upload the outer folder cabal_v58_work itself as a nested folder.
+The final paths in the repository must start with index.html and assets/, not cabal_v58_work/.
+
+This package includes the existing character models and the wolf model. Keep the assets folder in the repository.

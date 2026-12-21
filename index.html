@@ -259,7 +259,7 @@ function applyGearVisuals(){
 function buildWorld(){
  // Stop and detach the previous imported character before rebuilding the scene.
  if(characterMixer){characterMixer.stopAllAction();characterMixer=null;}
- characterActions={};characterModel=null;characterModelReady=false;characterRestPose=[];
+ characterActions={};characterModel=null;characterModelReady=false;characterRestPose=[];characterIdleClock=0;characterModelBaseY=0;
 
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
@@ -512,35 +512,37 @@ async function loadRealWarriorModel(){
   model.name='CABAL_Real_Warrior_'+(S.gender==='female'?'Female':'Male');
   model.traverse(o=>{
    if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
-    if(o.material){o.material.side=THREE.FrontSide;o.material.needsUpdate=true;}
+    if(o.material){o.material.side=THREE.DoubleSide;o.material.needsUpdate=true;}
    }
   });
   // Normalize source dimensions to the existing character scale and place feet on ground.
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
-  const targetHeight=1.45;
+  const targetHeight=1.05;
   const scale=targetHeight/Math.max(size.y,.001);
   model.scale.setScalar(scale);
   const scaledBounds=new THREE.Box3().setFromObject(model);
   model.position.y-=scaledBounds.min.y;
-  // v5.3: hide every old procedural player child except explicit gear roots.
-  // This prevents the previous procedural body from remaining visible beside/inside the GLB.
-  const gearRoots=[];
+  // v5.8: remove the complete legacy procedural character hierarchy.
+  // Some old body/armor parts were tagged as gearVisual, so merely hiding
+  // non-gear children left a second green capsule/body visible under the GLB.
+  // Start with a clean player root; imported GLB becomes the only character mesh.
   for(const child of [...targetPlayer.children]){
-   if(child.userData?.gearVisual) gearRoots.push(child);
-   else child.visible=false;
+   targetPlayer.remove(child);
+   child.traverse?.(o=>{
+    if(o.isMesh){
+     o.geometry?.dispose?.();
+     const materials=Array.isArray(o.material)?o.material:[o.material];
+     for(const material of materials) material?.dispose?.();
+    }
+   });
   }
   targetPlayer.add(model);
   targetPlayer.updateMatrixWorld(true);
   const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
-  // Attach weapon/gear roots to the imported skeleton without changing their world pose.
-  for(const prop of gearRoots){
-   const label=(prop.name||'')+' '+(prop.userData?.gearSlot||'');
-   const left=/shield|bow|left/i.test(label);
-   const target=bones[left?'LeftHand':'RightHand']||bones[left?'LeftForeArm':'RightForeArm'];
-   if(target) target.attach(prop);
-  }
   characterModel=model;
+  characterModelBaseY=model.position.y;
+  characterIdleClock=0;
   characterModelReady=true;
   captureCharacterRestPose(model);
   if(gltf.animations?.length){
@@ -559,7 +561,7 @@ async function loadRealWarriorModel(){
   toast('3D моделът не се зареди – използва се резервният герой');
  }
 }
-let characterRestPose=[];
+let characterRestPose=[],characterIdleClock=0,characterModelBaseY=0;
 function captureCharacterRestPose(model){
  characterRestPose=[];
  model.traverse(o=>{
@@ -579,38 +581,73 @@ function stopCharacterLocomotion(){
  restoreCharacterRestPose();
 }
 function updateRealWarriorAnimation(moving,sprinting,dt){
- if(!characterMixer || !characterModel) return;
- const walk=characterActions.walk;
- const run=characterActions.run;
+ if(!characterModel)return;
+ characterIdleClock+=dt;
+ if(!characterMixer){
+  if(!moving){
+   characterModel.position.y=characterModelBaseY+Math.sin(characterIdleClock*1.7)*.008;
+   characterModel.rotation.y=Math.sin(characterIdleClock*.7)*.012;
+  }
+  return;
+ }
+ const walk=characterActions.walk,run=characterActions.run;
  const desired=sprinting?(run||walk):(walk||run);
  if(!moving){
   if(Object.values(characterActions).some(a=>a.isRunning())) stopCharacterLocomotion();
+  // Subtle breathing/sway keeps the character alive while standing.
+  characterModel.position.y=characterModelBaseY+Math.sin(characterIdleClock*1.7)*.008;
+  characterModel.rotation.y=Math.sin(characterIdleClock*.7)*.012;
   return;
  }
- // Only locomotion clips may play. Never leave a walk/run clip running at idle.
+ characterModel.position.y=characterModelBaseY;
+ characterModel.rotation.y=0;
  for(const action of Object.values(characterActions)){
   if(action!==desired && action.isRunning()) action.stop();
  }
  if(desired && !desired.isRunning()){
   restoreCharacterRestPose();
-  desired.reset();
-  desired.setLoop(THREE.LoopRepeat,Infinity);
-  desired.clampWhenFinished=false;
-  desired.play();
+  desired.reset();desired.setLoop(THREE.LoopRepeat,Infinity);desired.clampWhenFinished=false;desired.play();
  }
- if(desired) desired.setEffectiveWeight(1);
+ if(desired)desired.setEffectiveWeight(1);
  characterMixer.update(dt);
 }
 
+const wolfLoader=new GLTFLoader();
 function spawnOne(x,z,index=0){
  let mob=new THREE.Group();
- let body=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),mat(index%2?0x526d49:0x394f4c,.72,.12));
- body.scale.set(1.05,.82,1.28);body.position.y=.95;body.castShadow=true;mob.add(body);
- let eyes=new THREE.Mesh(new THREE.BoxGeometry(.55,.12,.1),mat(0xff4938));
- eyes.position.set(0,1.32,.68);mob.add(eyes);
+ // Temporary fallback is replaced once the GLB finishes loading.
+ const fallback=new THREE.Mesh(new THREE.IcosahedronGeometry(.42,1),mat(0x394f4c,.72,.12));
+ fallback.position.y=.42;mob.add(fallback);
  let hp=90+(S.level-1)*8;
- mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body,dead:false};
- mob.position.set(x,0,z);scene.add(mob);enemies.push(mob);return mob;
+ mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body:fallback,dead:false,mixer:null,actions:{},wolf:null,moveState:'idle',loadToken:1};
+ mob.position.set(x,0,z);scene.add(mob);enemies.push(mob);
+ wolfLoader.load('assets/creatures/arctic-wolf-rigged.glb',gltf=>{
+  if(!mob.parent || mob.userData.dead || !enemies.includes(mob)) return;
+  const wolf=gltf.scene;
+  const box=new THREE.Box3().setFromObject(wolf);
+  const size=box.getSize(new THREE.Vector3());
+  const scale=.92/Math.max(size.y,.001); // natural-sized wolf, well below human height
+  wolf.scale.setScalar(scale);
+  const grounded=new THREE.Box3().setFromObject(wolf);
+  wolf.position.y-=grounded.min.y;
+  wolf.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  mob.remove(fallback);mob.add(wolf);mob.userData.body=wolf;mob.userData.wolf=wolf;
+  const mixer=new THREE.AnimationMixer(wolf),actions={};
+  for(const clip of gltf.animations) actions[clip.name.toLowerCase()]=mixer.clipAction(clip);
+  mob.userData.mixer=mixer;mob.userData.actions=actions;
+  const idle=actions.idle||actions.walk;
+  if(idle){idle.reset().play();mob.userData.moveState='idle';}
+ },undefined,err=>console.warn('Wolf GLB failed to load',err));
+ return mob;
+}
+function setWolfState(mob,state){
+ const u=mob.userData;if(!u?.mixer)return;
+ if(u.moveState===state)return;
+ const next=u.actions[state]||(state==='idle'?null:(u.actions.walk||u.actions.idle));
+ for(const action of Object.values(u.actions)) if(action.isRunning() && action!==next) action.fadeOut(.16);
+ if(next){next.reset().fadeIn(.16).play();next.setLoop(THREE.LoopRepeat,Infinity);}
+ else if(state==='idle'){for(const action of Object.values(u.actions))action.stop();}
+ u.moveState=state;
 }
 function spawnWave(count=5){
  enemies.forEach(m=>scene.remove(m));enemies=[];
@@ -844,11 +881,11 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
  for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
- let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.15,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.82,player.position.z);
+ let offset=new THREE.Vector3(Math.sin(yaw)*camDist,1.65,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.62,player.position.z);
  if(zone==='frontier'&&enemies.length){
- for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;mob.position.y=Math.sin(mob.userData.phase)*.055;mob.rotation.y=Math.sin(mob.userData.phase*.45)*.08;let d=mob.position.distanceTo(player.position);
-  if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z)}
-  else if(!S.pendingDeath&&performance.now()-mob.userData.hitAt>1900){
+ for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;let d=mob.position.distanceTo(player.position);
+  if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z);mob.rotation.y=Math.atan2(v.x,v.z);setWolfState(mob,'run')}
+  else {setWolfState(mob,'idle');if(!S.pendingDeath&&performance.now()-mob.userData.hitAt>1900){
   mob.userData.hitAt=performance.now();
   const damage=Math.max(2,8-characterStats().def);
   S.hp-=damage;
@@ -859,6 +896,7 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
    <div class="entry"><b>ОСТАНИ НА МЯСТО</b><p>Ще останеш на място с пълна кръв спрямо намаления максимум: например 80/80 (-20), ако нормалният максимум е 100. Всеки 10 EXP възстановява 1 точка от максималните и текущите HP. Чудовищата продължават да те атакуват; при 0 HP отново ще избираш как да продължиш.</p><button data-deathchoice="stay">ОСТАНИ И ПРОДЪЛЖИ</button></div>`);
   }
   updateHud();save(false)
+ }
  }
  }
  selectNearestEnemy();
