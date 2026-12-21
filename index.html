@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — v5.5 Character Scale and Idle Fix</title>
+<title>CABAL: Reawakening — v6.3 Realistic World Assets</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -76,7 +76,7 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 </head>
 <body>
 <div id="game"></div>
-<div id="loading"><div><h2>CABAL: REAWAKENING</h2><p>Зареждане на 3D света…</p><small>Първото зареждане изисква интернет връзка.</small><p id="loaderr"></p><a href="classic.html" style="color:#9ed2ff">Отвори предишната версия</a></div></div>
+<div id="loading"><div><h2>CABAL: REAWAKENING</h2><p>Зареждане на 3D света…</p><small>Първото зареждане изисква интернет връзка.</small><p id="loaderr"></p></div></div>
 <div id="hud">
  <div class="panel"><b id="hero">WARRIOR · Lv.1</b><div>HP <span id="hp">125/125</span></div><div class="bar"><div id="hpbar" class="fill"></div></div><div>MP <span id="mp">55/55</span></div><div class="bar"><div id="mpbar" class="fill mp"></div></div><div>SP <span id="sp">0/100</span></div><div class="bar"><div id="spbar" class="fill sp"></div></div></div>
  <div class="panel" style="text-align:right">LEV <b id="lev">100</b><br>EXP <span id="xp">0/100</span><br><span id="zone">SANCTUARY</span></div>
@@ -151,7 +151,7 @@ if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.que
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
-let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,camDist=7.2,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
@@ -256,6 +256,56 @@ function applyGearVisuals(){
  amulet.position.set(0,1.72,.47);amulet.userData.gearVisual=true;player.add(amulet);
 }
 
+
+// v6.0: lightweight procedural PBR-style surfaces (no external texture downloads).
+function makeWorldNoiseTexture(base, specks, size=256, count=5200){
+ const c=document.createElement('canvas');c.width=c.height=size;
+ const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
+ let seed=38191;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<count;i++){
+  const r=1+rand()*3.5;ctx.globalAlpha=.08+rand()*.22;ctx.fillStyle=specks[Math.floor(rand()*specks.length)];
+  ctx.beginPath();ctx.ellipse(rand()*size,rand()*size,r,r*(.35+rand()),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+function makeBarkTexture(){
+ const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');
+ x.fillStyle='#514034';x.fillRect(0,0,128,256);
+ for(let i=0;i<90;i++){x.strokeStyle=['#30251f','#705643','#8a6b4c'][i%3];x.globalAlpha=.22;x.lineWidth=1+Math.random()*3;x.beginPath();let px=Math.random()*128;x.moveTo(px,0);x.bezierCurveTo(px-15,80,px+12,170,px+(Math.random()-.5)*18,256);x.stroke()}
+ x.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+
+
+// v6.3: load the four selected CC0 world assets. Procedural scenery remains
+// underneath as a fallback if a model is missing or fails to load.
+let importedWorldGroup=null;
+async function loadWorldAssets(){
+ if(!scene)return;
+ if(importedWorldGroup){scene.remove(importedWorldGroup);importedWorldGroup.traverse(o=>{
+  if(o.isMesh){o.geometry?.dispose?.();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m?.dispose?.());}
+ });}
+ const group=new THREE.Group();group.name='LicensedWorldAssets';importedWorldGroup=group;scene.add(group);
+ const loader=new GLTFLoader();
+ const items=[
+  {file:'assets/world/mossgate-passage.glb',position:[0,0,-28],scale:1.75,rotationY:0},
+  {file:'assets/world/highland-trail.glb',position:[48,-.1,-82],scale:1.45,rotationY:0},
+  {file:'assets/world/mossy-forest-boulders.glb',position:[-10,0,-55],scale:1,rotationY:0},
+  {file:'assets/world/woodland-bracken-fern.glb',position:[8,0,-48],scale:1.1,rotationY:0}
+ ];
+ await Promise.all(items.map(async item=>{
+  try{
+   const gltf=await loader.loadAsync(item.file);
+   if(importedWorldGroup!==group)return;
+   const model=gltf.scene;model.position.set(...item.position);model.scale.setScalar(item.scale);model.rotation.y=item.rotationY;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=true;
+    if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide;m.needsUpdate=true;});}
+   }});
+   group.add(model);console.info('Loaded world asset:',item.file);
+  }catch(err){console.warn('Optional world asset could not be loaded:',item.file,err);}
+ }));
+}
+
 function buildWorld(){
  // Stop and detach the previous imported character before rebuilding the scene.
  if(characterMixer){characterMixer.stopAllAction();characterMixer=null;}
@@ -276,10 +326,15 @@ function buildWorld(){
  let rim=new THREE.DirectionalLight(0x91c9ed,1.05);rim.position.set(18,10,-32);scene.add(rim);
  let fill=new THREE.DirectionalLight(0xffc58d,.38);fill.position.set(8,6,24);scene.add(fill);
  // One continuous terrain surface: sanctuary in the south, frontier forest to the north.
- let floor=new THREE.Mesh(new THREE.PlaneGeometry(190,230,1,1),new THREE.MeshStandardMaterial({color:0x34433f,roughness:.96,metalness:.015}));
+ const groundTex=makeWorldNoiseTexture('#4b5947',['#283d2e','#71805a','#8a8760','#34483a'],256,7600);
+ groundTex.repeat.set(28,34);
+ const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:groundTex,roughness:1});
+ let floor=new THREE.Mesh(new THREE.PlaneGeometry(190,230,1,1),floorMat);
  floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,-25);floor.receiveShadow=true;scene.add(floor);
- // Stone sanctuary road leading directly into the wilderness.
- const roadMat=mat(0x59636a,.94,.06),edgeMat=mat(0x8a877c,.9,.08);
+ // A worn stone road with subtle irregular surface variation and gravel shoulders.
+ const roadTex=makeWorldNoiseTexture('#66645d',['#353b3b','#999184','#77766d','#4d5554'],256,6400);
+ roadTex.repeat.set(2,22);
+ const roadMat=new THREE.MeshStandardMaterial({color:0xffffff,map:roadTex,roughness:.94}),edgeMat=mat(0x8a877c,.9,.08);
  let road=new THREE.Mesh(new THREE.PlaneGeometry(10,125),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,.015,-10);scene.add(road);
  for(const x of [-5.25,5.25]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,125),edgeMat);edge.position.set(x,.06,-10);scene.add(edge)}
  // Sanctuary buildings clustered around the southern plaza.
@@ -302,19 +357,42 @@ function buildWorld(){
  let crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.35),new THREE.MeshStandardMaterial({color:0x65d9ff,emissive:0x126b94,emissiveIntensity:1.45,metalness:.45,roughness:.18}));crystal.position.set(0,2.5,16);scene.add(crystal);
  let crystalLight=new THREE.PointLight(0x4acbf4,1.2,18);crystalLight.position.set(0,3,16);scene.add(crystalLight);
  // Transition trail from the city gates into the forest.
- let trail=new THREE.Mesh(new THREE.PlaneGeometry(5,90),mat(0x514b3d,.98));trail.rotation.x=-Math.PI/2;trail.position.set(0,.025,-62);scene.add(trail);
+ const dirtTex=makeWorldNoiseTexture('#62513c',['#382f25','#8a7353','#4a4031','#9a825d'],256,6000);dirtTex.repeat.set(2,12);
+ let trail=new THREE.Mesh(new THREE.PlaneGeometry(6.5,90),new THREE.MeshStandardMaterial({map:dirtTex,roughness:1}));trail.rotation.x=-Math.PI/2;trail.position.set(0,.025,-62);scene.add(trail);
  // Dense forest, with layered irregular crowns, branches, roots and rocks.
  let seed=93217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- for(let i=0;i<105;i++){
+ const barkTex=makeBarkTexture(),barkMat=new THREE.MeshStandardMaterial({map:barkTex,roughness:1});
+ const leafMats=[0x294638,0x365542,0x435b43,0x536747].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+ for(let i=0;i<125;i++){
   let x=(rand()-.5)*100,z=-25-rand()*105;
   if(Math.abs(x)<5.2)continue;
-  const h=3.8+rand()*2.8,r=.55+rand()*.45;
-  let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.34,h,9),mat(0x45382f,.95));trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);
+  const h=5.2+rand()*3.2,r=.72+rand()*.65;
+  let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.34,h,9),barkMat);trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);
   for(let b=0;b<3;b++){let branch=new THREE.Mesh(new THREE.CylinderGeometry(.055,.11,1.5,6),mat(0x514035));branch.position.set(x+(b-1)*.38,h*.62,z);branch.rotation.z=(b-1)*.48;branch.rotation.x=.25;scene.add(branch)}
-  for(let c=0;c<3;c++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(r*(1.15+rand()*.45),1),mat([0x294638,0x365542,0x435b43][i%3],.98));crown.scale.set(1.1,.85,1);crown.position.set(x+(rand()-.5)*.8,h*.82+c*.55,z+(rand()-.5)*.7);crown.castShadow=true;scene.add(crown)}
+  for(let c=0;c<4;c++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(r*(.82+rand()*.55),2),leafMats[(i+c)%leafMats.length]);crown.scale.set(.9+rand()*.45,.72+rand()*.38,.9+rand()*.4);crown.position.set(x+(rand()-.5)*1.05,h*.72+c*.48,z+(rand()-.5)*.9);crown.rotation.set(rand()*.4,rand()*Math.PI,rand()*.4);crown.castShadow=true;scene.add(crown)}
   let rootMesh=new THREE.Mesh(new THREE.CylinderGeometry(.08,.22,1.15,6),mat(0x4b3b30));rootMesh.position.set(x+.38,.18,z);rootMesh.rotation.z=Math.PI/2;scene.add(rootMesh);
  }
  for(let i=0;i<48;i++){let x=(rand()-.5)*92,z=-28-rand()*94;if(Math.abs(x)<5)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+rand()*.8,1),mat(0x56605c,.95));rock.position.set(x,.25,z);rock.scale.y=.55;rock.castShadow=true;scene.add(rock)}
+ // Forest floor detail: low shrubs, fern-like leaves and grass tufts break up the empty ground.
+ const shrubMats=[0x294735,0x3c5a3d,0x536b43].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+ for(let i=0;i<170;i++){
+  const x=(rand()-.5)*100,z=-27-rand()*104;if(Math.abs(x)<6.2)continue;
+  const g=new THREE.Group();g.position.set(x,0,z);
+  for(let k=0;k<3;k++){
+   const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.22+rand()*.22,1),shrubMats[k%3]);
+   leaf.scale.set(1.3,.65,.85);leaf.position.set((rand()-.5)*.48,.2+rand()*.28,(rand()-.5)*.42);g.add(leaf);
+  }
+  g.rotation.y=rand()*Math.PI;scene.add(g);
+ }
+ for(let i=0;i<420;i++){
+  const x=(rand()-.5)*100,z=-26-rand()*108;if(Math.abs(x)<5.8)continue;
+  const tuft=new THREE.Group();tuft.position.set(x,0,z);
+  for(let k=0;k<3;k++){
+   const blade=new THREE.Mesh(new THREE.ConeGeometry(.035,.35+rand()*.28,4),shrubMats[(i+k)%3]);
+   blade.position.set((rand()-.5)*.16,.16,0);blade.rotation.z=(rand()-.5)*.42;tuft.add(blade);
+  }
+  scene.add(tuft);
+ }
  // v3.4: original hierarchical humanoid bone rig. Mesh parts are parented to bones;
  // the Skeleton is kept on the character for later GLTF/skinned-mesh migration.
  player=new THREE.Group();
@@ -491,6 +569,7 @@ function buildWorld(){
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
  loadRealWarriorModel();
+ loadWorldAssets();
  zone='city';S.zone='city';
  enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
@@ -500,6 +579,13 @@ function buildWorld(){
 // v5.1: load the supplied rigged human GLB and use its real skeleton/animations.
 let characterMixer=null, characterActions={}, characterModel=null, characterModelReady=false, characterLoadToken=0;
 async function loadRealWarriorModel(){
+ // The current woman GLB has visibly broken skinning in the supplied build.
+ // Keep the complete built-in female character until a verified replacement rig is integrated.
+ if(S.gender==='female'){
+  characterModel=null;characterModelReady=false;
+  characterMixer=null;characterActions={};characterRestPose=[];
+  return;
+ }
  const myToken=++characterLoadToken;
  const targetPlayer=player;
  const file=S.gender==='female'?'woman-base-character-rigged.glb':'man-base-character-rigged.glb';
@@ -518,7 +604,7 @@ async function loadRealWarriorModel(){
   // Normalize source dimensions to the existing character scale and place feet on ground.
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
-  const targetHeight=1.05;
+  const targetHeight=1.68;
   const scale=targetHeight/Math.max(size.y,.001);
   model.scale.setScalar(scale);
   const scaledBounds=new THREE.Box3().setFromObject(model);
@@ -615,23 +701,44 @@ function updateRealWarriorAnimation(moving,sprinting,dt){
 const wolfLoader=new GLTFLoader();
 function spawnOne(x,z,index=0){
  let mob=new THREE.Group();
- // Temporary fallback is replaced once the GLB finishes loading.
- const fallback=new THREE.Mesh(new THREE.IcosahedronGeometry(.42,1),mat(0x394f4c,.72,.12));
- fallback.position.y=.42;mob.add(fallback);
+ // Visible low-poly wolf fallback; it remains available if the GLB fails to load.
+ const fallback=new THREE.Group();
+ const fur=new THREE.MeshStandardMaterial({color:0x626b70,roughness:.92});
+ const darkFur=new THREE.MeshStandardMaterial({color:0x30383d,roughness:.95});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),fur);
+ body.rotation.x=Math.PI/2;body.position.set(0,.48,0);fallback.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),fur);
+ head.position.set(0,.58,.38);fallback.add(head);
+ const muzzle=new THREE.Mesh(new THREE.ConeGeometry(.105,.26,8),darkFur);
+ muzzle.rotation.x=Math.PI/2;muzzle.position.set(0,.55,.57);fallback.add(muzzle);
+ for(const side of [-1,1]){
+  const ear=new THREE.Mesh(new THREE.ConeGeometry(.065,.19,7),darkFur);
+  ear.position.set(side*.12,.77,.34);ear.rotation.z=side*-.22;fallback.add(ear);
+  for(const z of [-.16,.22]){
+   const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.28,3,6),darkFur);
+   leg.position.set(side*.14,.22,z);fallback.add(leg);
+  }
+ }
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.34,7),darkFur);
+ tail.rotation.x=-Math.PI/2;tail.position.set(0,.52,-.38);fallback.add(tail);
+ mob.add(fallback);
  let hp=90+(S.level-1)*8;
  mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body:fallback,dead:false,mixer:null,actions:{},wolf:null,moveState:'idle',loadToken:1};
  mob.position.set(x,0,z);scene.add(mob);enemies.push(mob);
  wolfLoader.load('assets/creatures/arctic-wolf-rigged.glb',gltf=>{
   if(!mob.parent || mob.userData.dead || !enemies.includes(mob)) return;
   const wolf=gltf.scene;
+  let wolfMeshCount=0;wolf.traverse(o=>{if(o.isMesh)wolfMeshCount++;});
+  if(!wolfMeshCount){console.warn('Wolf GLB has no renderable mesh');return;}
   const box=new THREE.Box3().setFromObject(wolf);
   const size=box.getSize(new THREE.Vector3());
-  const scale=.92/Math.max(size.y,.001); // natural-sized wolf, well below human height
+  const scale=.58/Math.max(size.y,.001); // approx. 58 cm at shoulder height
   wolf.scale.setScalar(scale);
+  wolf.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.visible=true;if(o.material){o.material.side=THREE.DoubleSide;o.material.needsUpdate=true;}}});
   const grounded=new THREE.Box3().setFromObject(wolf);
   wolf.position.y-=grounded.min.y;
   wolf.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  mob.remove(fallback);mob.add(wolf);mob.userData.body=wolf;mob.userData.wolf=wolf;
+  fallback.visible=false;mob.add(wolf);mob.userData.body=wolf;mob.userData.wolf=wolf;
   const mixer=new THREE.AnimationMixer(wolf),actions={};
   for(const clip of gltf.animations) actions[clip.name.toLowerCase()]=mixer.clipAction(clip);
   mob.userData.mixer=mixer;mob.userData.actions=actions;
@@ -880,8 +987,8 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  const frameNow=performance.now();
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
- for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
- let offset=new THREE.Vector3(Math.sin(yaw)*camDist,1.65,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.62,player.position.z);
+ for(const mob of enemies){if(mob.userData.mixer)mob.userData.mixer.update(dt);if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
+ let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.55,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.92,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z);mob.rotation.y=Math.atan2(v.x,v.z);setWolfState(mob,'run')}

@@ -1,19 +1,13 @@
-CABAL: Reawakening – Full package v5.8
+ANDROID v6.3 – ИНСТРУКЦИИ ЗА КАЧВАНЕ
 
-Upload the CONTENTS of this folder to the ROOT of the GitHub repository:
-Nyagolov97/cabal-reawakening
+Този пакет НЕ съдържа компютърната версия. Не качвайте и не променяйте classic.html.
 
-Replace these existing files when prompted:
-- index.html
-- classic.html
-- README.md
+1) В GitHub отворете repository `Nyagolov97/cabal-reawakening` и branch `main`.
+2) В root качете и заменете само `index.html` от този пакет.
+3) Запазете съществуващите `assets/characters/`, `assets/creatures/` и `manifest.webmanifest`. Не ги изтривайте и не ги заменяйте.
+4) Добавете четирите GLB файла от `assets/world/` в точно същия път в GitHub: `assets/world/`. Ако папката липсва, създайте я (Add file > Create new file, име `assets/world/.gitkeep`, commit), после отворете папката и качете четирите GLB файла.
+5) По желание качете README.md и WORLD_ASSETS_GUIDE.md в root; те са документация и не са нужни за стартиране.
+6) Commit changes. Изчакайте GitHub Pages да публикува промените.
+7) На Xiaomi 14 отворете играта в Chrome, направете refresh. Ако използвате инсталираното PWA, затворете го напълно и го отворете отново. При стар кеш изчистете кеша на сайта или отворете страницата в Chrome за проверка.
 
-Add these folders/files (or merge with existing folders, keeping the exact paths):
-- assets/characters/man-base-character-rigged.glb
-- assets/characters/woman-base-character-rigged.glb
-- assets/creatures/arctic-wolf-rigged.glb
-
-Do not upload the outer folder cabal_v58_work itself as a nested folder.
-The final paths in the repository must start with index.html and assets/, not cabal_v58_work/.
-
-This package includes the existing character models and the wolf model. Keep the assets folder in the repository.
+ВАЖНО: Не изтривайте classic.html или останалите assets. Пакетът е само Android игровия вход `index.html` + новите world модели.
