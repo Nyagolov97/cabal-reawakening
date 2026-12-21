@@ -278,7 +278,7 @@ function spawnOne(x,z,index=0){
 }
 function spawnWave(count=5){
  enemies.forEach(m=>scene.remove(m));enemies=[];
- const spots=[[-5,-6],[0,-9],[5,-6],[-7,1],[7,1],[0,5],[10,-12],[-10,-12]];
+ const spots=[[-5,-34],[0,-39],[5,-34],[-7,-45],[7,-45],[0,-51],[10,-58],[-10,-58]];
  for(let i=0;i<count;i++){let [x,z]=spots[i%spots.length];spawnOne(x,z,i)}
  selectNearestEnemy();
 }
@@ -402,7 +402,7 @@ $('modalBody').addEventListener('click',e=>{
 });
 $('save').onclick=save;
 const stick=$('stick'),nub=$('nub');let stickId=null;
-function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy)||1,m=40;if(l>m){dx=dx/l*m;dy=dy/l*m}joy={x:dx/m,y:dy/m};nub.style.transform=`translate(${dx}px,${dy}px)`}
+function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy)||1,m=40;if(l>m){dx=dx/l*m;dy=dy/l*m}joy={x:dx/m,y:-dy/m};nub.style.transform=`translate(${dx}px,${dy}px)`}
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId===stickId){stickId=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 rendererDomSetup();
 function rendererDomSetup(){
@@ -469,8 +469,8 @@ let mx=joy.x,my=joy.y;
  }
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
  if(zone==='frontier'&&enemies.length){
- for(const mob of enemies){let d=mob.position.distanceTo(player.position);
-  if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48)}
+ for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);let d=mob.position.distanceTo(player.position);
+  if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z)}
   else if(!S.pendingDeath&&performance.now()-mob.userData.hitAt>1900){
   mob.userData.hitAt=performance.now();
   const damage=Math.max(2,8-characterStats().def);
