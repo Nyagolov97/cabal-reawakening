@@ -180,8 +180,8 @@ function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({colo
 function box(w,h,d,color,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m}
 function applyGearVisuals(){
  if(!player)return;
- const old=player.children.filter(o=>o.userData.gearVisual);
- old.forEach(o=>{player.remove(o);if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
+ // Remove previous equipment, including weapon groups attached to the wrist bone.
+ player.traverse(o=>{if(o.userData&&o.userData.gearVisual&&o.parent){o.parent.remove(o);if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}});
  const eq=S.equipment||{},armor=eq.armor||'Apprentice Armor',weapon=eq.weapon||'Rusty Sword',accessory=eq.accessory||'Traveler Amulet';
  const armorColors={'Apprentice Armor':0x91a9b5,'Guard Armor':0x607e9c,'Beast Hide Armor':0x66834c};
  const armorColor=armorColors[armor]||0x8c73aa;
@@ -189,14 +189,46 @@ function applyGearVisuals(){
  const chest=new THREE.Mesh(new THREE.CapsuleGeometry(.51,.94,5,12),armorMat);chest.position.y=1.16;chest.castShadow=true;chest.userData.gearVisual=true;player.add(chest);
  const shoulderMat=new THREE.MeshStandardMaterial({color:armorColor,metalness:.55,roughness:.32});
  for(const side of [-1,1]){let pad=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),shoulderMat);pad.scale.set(1,.72,1);pad.position.set(side*.48,1.63,0);pad.userData.gearVisual=true;player.add(pad)}
+ // Class-specific weapon families inspired by classic MMORPG roles. The equipped
+ // weapon's material/rarity changes the finish, while each class keeps its own silhouette.
  const weaponColors={'Rusty Sword':0x9ca9b2,'Iron Sword':0xc2d2df,'Forest Fang':0x68d88b,'Ancient Blade':0xb58aff};
  const wc=weaponColors[weapon]||0xc2d2df;
- const blade=new THREE.Mesh(new THREE.BoxGeometry(weapon==='Ancient Blade'?.19:.12,weapon==='Ancient Blade'?1.9:1.55,.18),new THREE.MeshStandardMaterial({color:wc,metalness:.85,roughness:.2,emissive:weapon==='Forest Fang'?0x164c22:weapon==='Ancient Blade'?0x32134e:0x000000,emissiveIntensity:.7}));
- blade.position.set(.66,1.34,0);blade.rotation.z=-.2;blade.userData.gearVisual=true;player.add(blade);
- const guard=new THREE.Mesh(new THREE.BoxGeometry(.38,.12,.24),new THREE.MeshStandardMaterial({color:0xb38a45,metalness:.8,roughness:.25}));guard.position.set(.62,.67,0);guard.userData.gearVisual=true;player.add(guard);
+ const metal=new THREE.MeshStandardMaterial({color:wc,metalness:.86,roughness:.2,emissive:weapon==='Forest Fang'?0x164c22:weapon==='Ancient Blade'?0x32134e:0x000000,emissiveIntensity:.55});
+ const gold=new THREE.MeshStandardMaterial({color:0xb38a45,metalness:.82,roughness:.24});
+ const grip=new THREE.MeshStandardMaterial({color:0x30251f,roughness:.8});
+ const weaponRoot=new THREE.Group();weaponRoot.name='ClassWeapon_'+active;weaponRoot.userData.gearVisual=true;
+ const part=(geo,material,x,y,z,rz=0)=>{const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.rotation.z=rz;m.castShadow=true;m.userData.gearVisual=true;weaponRoot.add(m);return m};
+ const blade=(w,h,d)=>part(new THREE.BoxGeometry(w,h,d),metal,0,-h*.55,0);
+ if(active==='Warrior'){
+  part(new THREE.CylinderGeometry(.045,.05,.42,10),grip,0,-.08,0);
+  part(new THREE.BoxGeometry(.42,.075,.11),gold,0,-.28,0);
+  blade(weapon==='Ancient Blade'?.22:.15,weapon==='Ancient Blade'?1.35:1.08,.09);
+  part(new THREE.ConeGeometry(.075,.18,4),metal,0,-1.28,0,Math.PI);
+ }else if(active==='Blader'){
+  for(const side of [-1,1]){const g=new THREE.Group();g.position.x=side*.13;weaponRoot.add(g);const h=new THREE.Mesh(new THREE.BoxGeometry(.075,1.08,.07),metal);h.position.y=-.63;h.rotation.z=side*.12;h.castShadow=true;h.userData.gearVisual=true;g.add(h);const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.34,8),grip);handle.position.y=-.05;handle.castShadow=true;handle.userData.gearVisual=true;g.add(handle);const cross=new THREE.Mesh(new THREE.BoxGeometry(.25,.06,.08),gold);cross.position.y=-.22;cross.castShadow=true;cross.userData.gearVisual=true;g.add(cross)}
+ }else if(active==='Wizard'){
+  part(new THREE.CylinderGeometry(.035,.055,1.35,10),grip,0,-.48,0);
+  part(new THREE.TorusGeometry(.18,.035,8,18),gold,0,-1.13,0);
+  part(new THREE.IcosahedronGeometry(.16,1),new THREE.MeshStandardMaterial({color:0x65caff,emissive:0x1763a0,emissiveIntensity:1.1,metalness:.25,roughness:.2}),0,-1.13,0);
+ }else if(active==='Force Archer'){
+  const bow=new THREE.Mesh(new THREE.TorusGeometry(.48,.045,8,24,Math.PI),metal);bow.position.set(0,-.56,0);bow.rotation.z=Math.PI/2;bow.castShadow=true;bow.userData.gearVisual=true;weaponRoot.add(bow);
+  part(new THREE.CylinderGeometry(.012,.012,1.02,6),gold,0,-.55,.015);
+  const arrow=part(new THREE.CylinderGeometry(.018,.018,.72,6),metal,.12,-.58,.04,-.12);arrow.rotation.z=-.12;
+ }else if(active==='Force Shielder'){
+  part(new THREE.CylinderGeometry(.04,.05,.38,9),grip,0,-.08,0);part(new THREE.BoxGeometry(.36,.07,.1),gold,0,-.27,0);blade(.14,1.02,.09);
+  const shield=new THREE.Mesh(new THREE.CylinderGeometry(.42,.34,.12,6),new THREE.MeshStandardMaterial({color:0x607f9c,metalness:.68,roughness:.28}));shield.position.set(-.55,-.55,.04);shield.rotation.z=Math.PI/2;shield.castShadow=true;shield.userData.gearVisual=true;weaponRoot.add(shield);
+  part(new THREE.OctahedronGeometry(.12),gold,-.55,-.55,.12);
+ }else if(active==='Force Blader'){
+  part(new THREE.CylinderGeometry(.04,.045,.38,9),grip,0,-.08,0);part(new THREE.BoxGeometry(.34,.07,.1),gold,0,-.27,0);blade(.13,1.13,.08);
+  part(new THREE.OctahedronGeometry(.18),new THREE.MeshStandardMaterial({color:0xa66bdb,emissive:0x4d1b77,emissiveIntensity:.9,metalness:.3}),.28,-.72,.04);
+ }
+ const rightWrist=player.userData.bones?.RightWrist;
+ if(rightWrist){rightWrist.add(weaponRoot);weaponRoot.position.set(0,-.02,.08);weaponRoot.rotation.x=.12;weaponRoot.rotation.z=-.12}
+ else {player.add(weaponRoot);weaponRoot.position.set(.66,1.34,0)}
  const amulet=new THREE.Mesh(new THREE.OctahedronGeometry(.15),new THREE.MeshStandardMaterial({color:accessory==='Corrupted Talisman'?0xb15bdf:0x4fd8e8,metalness:.35,emissive:accessory==='Corrupted Talisman'?0x421052:0x12414c,emissiveIntensity:.8}));
  amulet.position.set(0,1.72,.47);amulet.userData.gearVisual=true;player.add(amulet);
 }
+
 function buildWorld(){
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
@@ -587,8 +619,8 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
   rig.legs.forEach(({pivot,side})=>{pivot.rotation.x=gait*side});
   rig.arms.forEach(({pivot,side})=>{pivot.rotation.x=-gait*side*.72;pivot.rotation.z=side*.10+(movingNow?0:Math.sin(animTime*1.8)*.015)});
   const combat=player.userData.combatAnim,now=performance.now();
-  if(combat&&combat.until>now){const progress=1-(combat.until-now)/(combat.type==='skill'?720:460);const swing=Math.sin(Math.min(1,progress)*Math.PI);if(combat.type==='skill'){rig.arms.forEach(({pivot,side})=>{pivot.rotation.x-=swing*1.65;pivot.rotation.z+=side*swing*.38});rig.body.rotation.y=Math.sin(progress*Math.PI)*.22}else{const arm=rig.arms[1];if(arm){arm.pivot.rotation.x-=swing*2.15;arm.pivot.rotation.z+=swing*.28}}}
-  else if(rig.body)rig.body.rotation.y*=.82;
+  if(combat&&combat.until>now){const progress=1-(combat.until-now)/(combat.type==='skill'?720:460);const swing=Math.sin(Math.min(1,progress)*Math.PI);if(combat.type==='skill'){rig.arms.forEach(({pivot,side,elbow,wrist})=>{pivot.rotation.x-=swing*1.65;pivot.rotation.z+=side*swing*.38;elbow.rotation.x-=swing*.55;wrist.rotation.x+=swing*.22});rig.body.rotation.y=Math.sin(progress*Math.PI)*.22}else{const arm=rig.arms[1];if(arm){arm.pivot.rotation.x-=swing*2.15;arm.pivot.rotation.z+=swing*.28;arm.elbow.rotation.x-=swing*.72;arm.wrist.rotation.x+=swing*.30;}}}
+  else {if(rig.body)rig.body.rotation.y*=.82;rig.arms.forEach(({elbow,wrist})=>{elbow.rotation.x*=.72;wrist.rotation.x*=.72;});}
  }
  player.position.x=Math.max(-82,Math.min(82,player.position.x));player.position.z=Math.max(-128,Math.min(48,player.position.z));
  const nextZone=player.position.z < -24?'frontier':'city';
