@@ -114,6 +114,7 @@ S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Ar
 // Migrate legacy string entries to unique item instances, so duplicate copies are tracked separately.
 S.inventory=S.inventory.map((it,i)=>typeof it==='string'?{id:'item-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,7),name:it}:it);
 S.equippedIds=S.equippedIds||{};
+S.deathPenalty=!!S.deathPenalty;S.pendingDeath=!!S.pendingDeath;
 for(const slot of ['weapon','armor','accessory']){
  const equippedName=S.equipment?.[slot];
  if(equippedName&&!S.equippedIds[slot]){
@@ -215,7 +216,15 @@ function selectNearestEnemy(){
  $('target').style.display='block';$('targetname').textContent=enemy.userData.kind;
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
 }
-function addXP(amount){S.xp=(S.xp||0)+amount;while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}}
+function addXP(amount){
+ S.xp=(S.xp||0)+amount;
+ if(S.deathPenalty&&amount>0){
+  S.hp=Math.min(characterStats().hp,S.hp+Math.max(1,Math.floor(amount/10)));
+  if(S.hp>0){S.deathPenalty=false;toast('Възстанови се чрез EXP!')}
+  else toast('EXP възстановява HP: '+Math.ceil(S.hp));
+ }
+ while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;if(!S.deathPenalty)S.hp=classes[active].hp;S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}
+}
 function registerQuestKill(kind){if(!S.activeQuestId)return;let q=QUESTS.find(x=>x.id===S.activeQuestId);if(!q)return;let st=S.questState[q.id];if(!st||st.completed||st.claimed)return;if(q.kind==='any'||q.kind===kind){st.progress=Math.min(q.target,(st.progress||0)+1);if(st.progress>=q.target){st.completed=true;toast('Задачата е завършена: '+q.name)}}if(q.id==='first_hunt')S.questKills=st.progress}
 function attack(skill=false){
  if(zone!=='frontier'){toast('Отиди в Corrupted Frontier.');return}
@@ -264,13 +273,27 @@ $('inventory').onclick=()=>{
  let items=(S.inventory||[]).map(it=>{
   let n=itemName(it),slot=ITEM_DB[n]?.slot||'weapon',worn=S.equippedIds?.[slot]===it.id;
   let sell=itemSellPrice(n);
-  return `<div class="entry">${itemLabel(n)}<br><small>Цена: ${ITEM_DB[n]?.price||20} LEV · Продажба: ${sell} LEV</small><br>${worn?'<span class="worn-tag">✓ ОБЛЕЧЕН ЕКЗЕМПЛЯР</span>':`<button data-equip="${it.id}">EQUIP</button> <button data-sell="${it.id}">ПРОДАЙ · ${sell} LEV</button>`}</div>`
+  return `<div class="entry">${itemLabel(n)}<br><small>Цена: ${ITEM_DB[n]?.price||20} LEV · Продажба: ${sell} LEV</small><br>${worn?'<span class="worn-tag">✓ ОБЛЕЧЕН ЕКЗЕМПЛЯР</span>':`<button data-equip="${it.id}">EQUIP</button>`} ${worn?'':`<button data-sell="${it.id}">ПРОДАЙ · ${sell} LEV</button>`}</div>`
  }).join('');
  openModal('EQUIPMENT & INVENTORY',`<h3>Equipped</h3>${slots}<h3>Backpack (${(S.inventory||[]).length})</h3>${items||'Няма предмети.'}`)
 };
 $('character').onclick=()=>{let c=characterStats(),g=gearStats();openModal('CHARACTER STATUS',`<div class="statgrid"><div class="stat">CLASS<br><b>${active}</b></div><div class="stat">LEVEL<br><b>${S.level}</b></div><div class="stat">HP<br><b>${Math.ceil(S.hp)} / ${c.hp}</b></div><div class="stat">MP<br><b>${Math.ceil(S.mp)} / ${c.mp}</b></div><div class="stat">ATTACK<br><b>${c.atk}</b> <small>(gear +${g.atk})</small></div><div class="stat">DEFENSE<br><b>${c.def}</b> <small>(gear +${g.def})</small></div><div class="stat">EXP<br><b>${S.xp}/${S.level*100}</b></div><div class="stat">LEV<br><b>${S.lev}</b></div></div><h3>Equipped</h3><p>Weapon: ${S.equipment?.weapon||'—'}</p><p>Armor: ${S.equipment?.armor||'—'}</p><p>Accessory: ${S.equipment?.accessory||'—'}</p>`)}
 $('shop').onclick=()=>openModal('MERCHANT',`<div class="entry">Health Potion · 40 LEV <button id="buyPotion">КУПИ</button></div><div class="entry">Iron Sword · 180 LEV <button id="buySword">КУПИ</button></div><div class="entry">Guard Armor · 160 LEV <button id="buyArmor">КУПИ</button></div>`);
 $('modalBody').addEventListener('click',e=>{
+ if(e.target.dataset.deathchoice){
+  const choice=e.target.dataset.deathchoice;
+  S.pendingDeath=false;
+  if(choice==='city'){
+   S.deathPenalty=false;S.hp=characterStats().hp;S.mp=classes[active].mp;
+   zone='city';S.zone='city';player.position.set(0,0,5);buildWorld();updateHud();save(false);
+   toast('Върна се в града с пълни HP и MP.');
+  }else if(choice==='stay'){
+   S.deathPenalty=true;S.hp=-Math.max(1,Math.ceil(characterStats().hp*.25));
+   updateHud();save(false);
+   toast('Остана на място с отрицателни HP. Печели EXP, за да се възстановиш.');
+  }
+  closeModal();
+ }
  if(e.target.dataset.pickclass){let n=e.target.dataset.pickclass;if(n!==active){roster[active]=S;let existed=!!roster[n];active=n;S=roster[n]?{...fresh(n),...roster[n]}:fresh(n);zone=S.zone||'city';buildWorld();updateHud();save(false);toast(existed?'Героят е зареден':'Нов герой: '+n)}closeModal()}
  if(e.target.dataset.acceptquest){let q=QUESTS.find(x=>x.id===e.target.dataset.acceptquest),st=S.questState[q.id];if(!S.activeQuestId&&!st.accepted&&!st.claimed){st.accepted=true;S.activeQuestId=q.id;if(q.id==='first_hunt'){S.questAccepted=true;S.questKills=st.progress}save(false);toast('Приета задача: '+q.name);renderQuestLog()}}
  if(e.target.dataset.claimquest){let q=QUESTS.find(x=>x.id===e.target.dataset.claimquest),st=q&&S.questState[q.id];if(q&&st&&st.completed&&!st.claimed){st.claimed=true;st.accepted=false;if(S.activeQuestId===q.id)S.activeQuestId=null;S.lev+=q.rewardLev;addXP(q.rewardXP);if(q.id==='first_hunt')S.questClaimed=true;updateHud();save(false);toast('Награда: '+q.rewardLev+' LEV · '+q.rewardXP+' EXP');renderQuestLog()}}
@@ -286,9 +309,9 @@ $('modalBody').addEventListener('click',e=>{
  if(e.target.dataset.sell){
   let idx=(S.inventory||[]).findIndex(x=>x.id===e.target.dataset.sell);
   if(idx>=0){
-   let it=S.inventory[idx],n=itemName(it),slot=ITEM_DB[n]?.slot||'weapon';
-   if(S.equippedIds?.[slot]===it.id){toast('Не можеш да продадеш облечен предмет.')}
-   else{let value=itemSellPrice(n);S.inventory.splice(idx,1);S.lev+=value;updateHud();save(false);toast('Продадено: '+n+' · +'+value+' LEV');$('inventory').click()}
+   let it=S.inventory[idx],n=itemName(it),isEquipped=Object.values(S.equippedIds||{}).includes(it.id);
+   if(isEquipped){toast('Не можеш да продадеш облечения екземпляр.')}
+   else{let value=itemSellPrice(n);S.inventory.splice(idx,1);updateHud();S.lev+=value;save(false);toast('Продадено: '+n+' · +'+value+' LEV');$('inventory').click()}
   }
  }
  if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
@@ -352,7 +375,19 @@ if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48)}
-  else if(performance.now()-mob.userData.hitAt>1900){mob.userData.hitAt=performance.now();S.hp=Math.max(0,S.hp-Math.max(2,8-characterStats().def));if(S.hp<=0){S.hp=Math.ceil(classes[active].hp*.5);player.position.set(0,0,0);toast('Падна в битка. Възстановен си с половин HP.')}updateHud();save(false)}
+  else if(!S.pendingDeath&&performance.now()-mob.userData.hitAt>1900){
+  mob.userData.hitAt=performance.now();
+  const damage=Math.max(2,8-characterStats().def);
+  S.hp-=damage;
+  const deathThreshold=S.deathPenalty?-characterStats().hp:0;
+  if(S.hp<=deathThreshold){
+   S.pendingDeath=true;save(false);
+   openModal('ПОБЕДЕН СИ',`<p>Героят ти падна в битка. Избери как да продължиш:</p>
+   <div class="entry"><b>ВРЪЩАНЕ В ГРАДА</b><p>Ще се върнеш в The Last Sanctuary с пълни HP и MP.</p><button data-deathchoice="city">ВЪРНИ МЕ В ГРАДА</button></div>
+   <div class="entry"><b>ОСТАНИ НА МЯСТО</b><p>Ще останеш на същото място с -25% от максималните HP. Всеки 10 EXP възстановява 1 HP. Докато си с отрицателни HP, чудовищата продължават да те атакуват. Ако получиш още щети до -100% от максималните HP, отново ще трябва да избереш как да продължиш.</p><button data-deathchoice="stay">ОСТАНИ И ПРОДЪЛЖИ</button></div>`);
+  }
+  updateHud();save(false)
+ }
  }
  selectNearestEnemy();
 }else if(zone==='frontier'&&!enemies.length&&performance.now()-lastEnemyHit>3500){lastEnemyHit=performance.now();spawnWave(5);toast('Нова група чудовища се появи!')}
