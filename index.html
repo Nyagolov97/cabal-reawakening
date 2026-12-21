@@ -278,6 +278,26 @@ function buildWorld(){
   boneMesh(headBone,new THREE.SphereGeometry(.017,10,8),irisMat,[side*.078,.135,.204],[1,1,.55]);
   boneMesh(headBone,new THREE.SphereGeometry(.009,8,8),pupilMat,[side*.078,.135,.212],[1,1,.5]);
   boneMesh(headBone,new THREE.SphereGeometry(.0035,6,6),eyeHighlightMat,[side*.071,.142,.215]);
+  // Subtle brows follow the head and help the face read clearly at game distance.
+  boneMesh(headBone,new THREE.CapsuleGeometry(.012,.075,3,6),hairMat,[side*.078,.188,.196],[1,.55,1]);
+ }
+ // v3.9: add facial landmarks and layered hair while keeping every detail on Head.
+ const faceMat=mat(female?0xc99b80:0xc69a7e,.82);
+ const lipMat=mat(female?0x8c4e51:0x80534a,.78);
+ const earGeo=new THREE.SphereGeometry(.043,10,8);
+ for(const side of [-1,1]){
+  boneMesh(headBone,earGeo,faceMat,[side*.213,.105,.005],[.48,1.15,.72]);
+  boneMesh(headBone,new THREE.SphereGeometry(.018,8,6),lipMat,[side*.214,.105,.025],[.5,1,.6]);
+ }
+ boneMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceMat,[0,.085,.205],[.72,.72,1.1]);
+ boneMesh(headBone,new THREE.CapsuleGeometry(.018,.095,4,8),lipMat,[0,.015,.186],[1,.42,.7]);
+ if(!female){
+  // Short beard/stubble accent for a more mature warrior silhouette.
+  boneMesh(headBone,new THREE.SphereGeometry(.115,14,10),mat(0x343039,.95),[0,-.015,.075],[.9,.48,.85]);
+ }else{
+  // Layered side locks and a rear hair fall; all rotate with the skull.
+  for(const side of [-1,1]) boneMesh(headBone,new THREE.CapsuleGeometry(.045,.22,5,8),hairMat,[side*.19,.005,-.005],[.9,1.15,1]);
+  boneMesh(headBone,new THREE.CapsuleGeometry(.07,.28,5,8),hairMat,[0,-.10,-.17],[1,1.15,1]);
  }
  const bones=[rigRoot,pelvis,spine,chestBone,neckBone,headBone],arms=[],legs=[];
  for(const side of [-1,1]){
@@ -285,6 +305,11 @@ function buildWorld(){
   const elbow=new THREE.Bone();elbow.name=side<0?'LeftElbow':'RightElbow';elbow.position.y=-.32;shoulder.add(elbow);
   const wrist=new THREE.Bone();wrist.name=side<0?'LeftWrist':'RightWrist';wrist.position.y=-.30;elbow.add(wrist);
   // Arm skin geometry is generated as a weighted SkinnedMesh after skeleton creation.
+  // Layered steel shoulder guards are parented to the shoulder bones.
+  const armorMat=mat(female?0x78899a:0x697b8d,.32,.78);
+  const trimMat=mat(0xc5a66b,.28,.72);
+  boneMesh(shoulder,new THREE.SphereGeometry(.19,14,10),armorMat,[side*.015,-.015,0],[1.12,.62,1.18]);
+  boneMesh(shoulder,new THREE.SphereGeometry(.195,12,8),trimMat,[side*.015,.015,.012],[1.13,.12,1.2]);
   arms.push({pivot:shoulder,side,elbow,wrist});bones.push(shoulder,elbow,wrist);
   const thigh=new THREE.Bone();thigh.name=side<0?'LeftThigh':'RightThigh';thigh.position.set(side*.17,-.05,0);pelvis.add(thigh);
   const knee=new THREE.Bone();knee.name=side<0?'LeftKnee':'RightKnee';knee.position.y=-.34;thigh.add(knee);

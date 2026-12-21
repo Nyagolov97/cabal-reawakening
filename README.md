@@ -1,7 +1,9 @@
-# CABAL: Reawakening v3.8 – Eye Direction
+CABAL: Reawakening v3.9 – Warrior Character Detail
 
-- Replaced flat dark eye dots with layered sclera, iris, pupil and highlight meshes.
-- Eye meshes are parented to the Head bone, so they rotate with the head and character facing direction.
-- Retains the v3.7 movement/facing fix and existing game systems.
+Based on v3.8. Adds head-attached facial landmarks (brows, ears, nose and mouth),
+masculine/feminine hair detailing, and shoulder armor accents parented to the
+shoulder bones. Existing controls, eye-facing correction, gameplay and legacy
+classic.html are retained.
 
-Upload all files in this folder to the repository root and replace the previous files.
+This remains a procedural Three.js character enhancement, not a professionally
+sculpted/rigged GLB asset. Test in Android and desktop browsers before release.
