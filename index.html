@@ -59,6 +59,18 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 #loading small{color:#9db7c9}
 @media(max-width:420px){#top{max-width:78%;top:calc(env(safe-area-inset-top,0px) + 124px)}#top button{font-size:8px;padding:7px 8px}#hud .panel{padding:8px 9px}.bar{width:116px}#actions{grid-template-columns:repeat(2,70px)}}
 
+
+@media(min-width:800px){
+ #hud{left:18px;right:18px;top:18px}
+ #top{top:18px;right:50%;transform:translateX(50%);max-width:60%;justify-content:center}
+ #top button{font-size:10px;padding:9px 13px}
+ #controls{height:130px}
+ #stick{opacity:.55}
+ #hint{bottom:22px;left:150px;font-size:11px}
+ #actions{right:22px;bottom:22px;grid-template-columns:repeat(2,88px)}
+ #actions button{height:58px;font-size:11px}
+}
+
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -69,13 +81,13 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
  <div class="panel"><b id="hero">WARRIOR · Lv.1</b><div>HP <span id="hp">125/125</span></div><div class="bar"><div id="hpbar" class="fill"></div></div><div>MP <span id="mp">55/55</span></div><div class="bar"><div id="mpbar" class="fill mp"></div></div><div>SP <span id="sp">0/100</span></div><div class="bar"><div id="spbar" class="fill sp"></div></div></div>
  <div class="panel" style="text-align:right">LEV <b id="lev">100</b><br>EXP <span id="xp">0/100</span><br><span id="zone">SANCTUARY</span></div>
 </div>
-<div id="top"><button id="quest">QUEST</button><button id="inventory">BAG</button><button id="character">CHARACTER</button><button id="shop">SHOP</button><button id="world">CITY / FRONTIER</button><button id="class">CLASS</button><button id="save">SAVE</button></div>
+<div id="top"><button id="quest">QUEST</button><button id="inventory">BAG</button><button id="character">CHARACTER</button><button id="shop">SHOP</button><button id="world">MAP / TRAVEL</button><button id="class">CLASS</button><button id="save">SAVE</button></div>
 <div id="modal" style="display:none;position:absolute;z-index:8;inset:15% 6% 20%;background:#101923f2;border:1px solid #8296a7;border-radius:14px;padding:14px;overflow:auto;backdrop-filter:blur(8px)">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b id="modalTitle">MENU</b><button id="modalClose">CLOSE</button></div><div id="modalBody"></div>
 </div>
 <div id="target" class="panel"><b id="targetname">Corrupted Beast</b><div class="bar" style="width:160px"><div id="targetbar" class="fill"></div></div></div>
 <div id="toast"></div>
-<div id="hint">Джойстик: движение · Плъзни по света: камера</div>
+<div id="hint">Движение: джойстик / WASD · Камера: плъзгане / мишка · Shift: спринт</div>
 <div id="controls"><div id="stick"><div id="nub"></div></div><div id="actions"><button id="attack">ATTACK</button><button id="skill">SKILL</button><button id="battle">BATTLE</button><button id="potion">POTION</button></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -115,6 +127,11 @@ S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Ar
 S.inventory=S.inventory.map((it,i)=>typeof it==='string'?{id:'item-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,7),name:it}:it);
 S.equippedIds=S.equippedIds||{};
 S.deathPenalty=!!S.deathPenalty;S.pendingDeath=!!S.pendingDeath;
+S.hpPenalty=Math.max(0,Number(S.hpPenalty)||0);
+if(S.deathPenalty&&!S.hpPenalty){
+ S.hpPenalty=Math.ceil((classes[active]?.hp||100)*.2);
+ S.hp=Math.max(1,(classes[active]?.hp||100)-S.hpPenalty);
+}
 for(const slot of ['weapon','armor','accessory']){
  const equippedName=S.equipment?.[slot];
  if(equippedName&&!S.equippedIds[slot]){
@@ -134,10 +151,13 @@ for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepte
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
 let scene,camera,renderer,player,enemy,ground,enemies=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
 function gearStats(){let a=0,d=0;for(let item of Object.values(S.equipment||{})){let v=ITEM_DB[item];if(v){a+=v.atk;d+=v.def}}return {atk:a,def:d}}
 function characterStats(){let c=classes[active],g=gearStats();return {hp:c.hp+(S.level-1)*10,mp:c.mp,atk:c.atk+(S.level-1)*2+g.atk,def:c.def+g.def}}
+function maxHP(){return Math.max(1,characterStats().hp-(S.hpPenalty||0))}
+
 function rarityClass(r){return 'rarity-'+String(r||'Common').toLowerCase()}
 function itemLabel(n){let v=ITEM_DB[n]||{};return `<span class="${rarityClass(v.rarity)}">${n}</span> · ATK +${v.atk||0} · DEF +${v.def||0} · ${v.slot||'item'}`}
 function dropLoot(){
@@ -146,7 +166,16 @@ function dropLoot(){
  S.inventory=S.inventory||[];S.inventory.push(makeItem(item));
  let v=ITEM_DB[item];toast('LOOT: '+item+' · '+v.rarity);
 }
-function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('sp').textContent=Math.floor(S.sp||0)+'/100';$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('spbar').style.width=Math.max(0,Math.min(100,S.sp||0))+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();$('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE'}
+function updateHud(){
+ let c=classes[active],baseMax=characterStats().hp,effectiveMax=maxHP(),penalty=Math.max(0,Math.ceil(baseMax-effectiveMax));
+ $('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;
+ $('hp').textContent=Math.max(0,Math.ceil(S.hp))+'/'+effectiveMax+(penalty?' (-'+penalty+')':'');
+ $('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('sp').textContent=Math.floor(S.sp||0)+'/100';
+ $('hpbar').style.width=Math.max(0,Math.min(100,S.hp/effectiveMax*100))+'%';
+ $('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('spbar').style.width=Math.max(0,Math.min(100,S.sp||0))+'%';
+ $('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();
+ $('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE';
+}
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function box(w,h,d,color,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m}
 function applyGearVisuals(){
@@ -170,29 +199,73 @@ function applyGearVisuals(){
 }
 function buildWorld(){
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
- scene=new THREE.Scene();scene.background=new THREE.Color(zone==='city'?0x172b42:0x182b2a);scene.fog=new THREE.Fog(zone==='city'?0x172b42:0x182b2a,zone==='city'?28:24,zone==='city'?92:82);
- camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,150);
- renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xa9d7f4,0x18202b,1.35));
- let sun=new THREE.DirectionalLight(zone==='city'?0xb9dcff:0xffd5a0,2.5);sun.position.set(-10,22,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;scene.add(sun);
- let rim=new THREE.DirectionalLight(0x55c9e8,.75);rim.position.set(8,7,-12);scene.add(rim);
- let floorMat=new THREE.MeshStandardMaterial({color:zone==='city'?0x354452:0x263e35,roughness:.94,metalness:.04});
- let floor=new THREE.Mesh(new THREE.PlaneGeometry(130,130),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
- // path and environment props
- if(zone==='city'){
-  box(12,.12,70,0x777b80,0,.06,0);
-  for(let i=0;i<8;i++){let x=i%2? -10:10,z=-22+Math.floor(i/2)*14;let b=box(7,5+((i*7)%4),7,i%2?0x777b8d:0x8c8173,x,2.5,z);let roof= new THREE.Mesh(new THREE.ConeGeometry(5,3,4),mat(0x394657));roof.position.set(x,7,z);roof.rotation.y=Math.PI/4;scene.add(roof)}
-  let fountain=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.5,.7,24),mat(0x899da6,.35,.3));fountain.position.set(0,.35,-7);scene.add(fountain);
-  let crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.3),new THREE.MeshStandardMaterial({color:0x65d9ff,emissive:0x126b94,emissiveIntensity:1.2,metalness:.4,roughness:.2}));crystal.position.set(0,2.5,-7);scene.add(crystal);
- }else{
-  for(let i=0;i<34;i++){let x=(Math.random()-.5)*48,z=(Math.random()-.5)*48;if(Math.abs(x)<4&&Math.abs(z)<5)continue;let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.35,2.8,7),mat(0x574334));trunk.position.set(x,1.4,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.7,4,8),mat(i%3?0x315b3b:0x536d3c));crown.position.set(x,4,z);scene.add(crown)}
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
+ camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xb9d8ef,0x18251f,1.25));
+ let sun=new THREE.DirectionalLight(0xffdfb2,2.4);sun.position.set(-24,32,18);sun.castShadow=true;
+ sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;scene.add(sun);
+ let rim=new THREE.DirectionalLight(0x54b8d7,.72);rim.position.set(18,10,-32);scene.add(rim);
+ // One continuous terrain surface: sanctuary in the south, frontier forest to the north.
+ let floor=new THREE.Mesh(new THREE.PlaneGeometry(190,230,1,1),new THREE.MeshStandardMaterial({color:0x34433f,roughness:.96,metalness:.015}));
+ floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,-25);floor.receiveShadow=true;scene.add(floor);
+ // Stone sanctuary road leading directly into the wilderness.
+ const roadMat=mat(0x59636a,.94,.06),edgeMat=mat(0x8a877c,.9,.08);
+ let road=new THREE.Mesh(new THREE.PlaneGeometry(10,125),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,.015,-10);scene.add(road);
+ for(const x of [-5.25,5.25]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,125),edgeMat);edge.position.set(x,.06,-10);scene.add(edge)}
+ // Sanctuary buildings clustered around the southern plaza.
+ const stone=[0x59636c,0x6b6259,0x4c5d6b,0x776b5b];
+ for(let i=0;i<10;i++){
+  const side=i%2?1:-1,row=Math.floor(i/2),x=side*(11+(row%2)*3),z=34-row*10;
+  const w=7+(i%3),h=7+(i%4)*1.8,d=7+(i%2)*2;
+  let b=box(w,h,d,stone[i%stone.length],x,h/2,z);b.castShadow=true;b.receiveShadow=true;
+  let roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,3.8,4),mat(0x293746,.7,.25));roof.position.set(x,h+1.6,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
+  // Recessed-looking windows and warm interior glow.
+  for(const sideX of [-1,1])for(let wy=2.5;wy<h-1;wy+=2.6){
+   let win=new THREE.Mesh(new THREE.PlaneGeometry(.85,1.15),new THREE.MeshStandardMaterial({color:0x9cc7d5,emissive:0x24495b,emissiveIntensity:.42,roughness:.3}));
+   win.position.set(x+sideX*(w/2+.012),wy,z+(i%2?d*.2:-d*.2));win.rotation.y=sideX*Math.PI/2;scene.add(win);
+  }
+  let door=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.4,.12),mat(0x332b28,.75,.08));door.position.set(x,h>8?1.2:1.15,z+d/2+.08);scene.add(door);
  }
- player=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.82,7,14),mat(classes[active].color,.55,.25));body.position.y=1.25;body.castShadow=true;player.add(body);
- let head=new THREE.Mesh(new THREE.SphereGeometry(.235,20,16),mat(0xd8b69b));head.position.y=2.02;player.add(head);
- scene.add(player);applyGearVisuals();player.position.set(0,0,zone==='city'?5:0);
- if(zone==='frontier'){spawnWave(5);$('target').style.display='block'}else{$('target').style.display='none';enemy=null;enemies=[]}
- $('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
+ // Plaza fountain and a luminous sanctuary crystal.
+ let fountain=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.9,.75,32),mat(0x899da6,.3,.45));fountain.position.set(0,.38,16);fountain.castShadow=true;scene.add(fountain);
+ let water=new THREE.Mesh(new THREE.CylinderGeometry(2.15,2.15,.12,32),new THREE.MeshStandardMaterial({color:0x236b82,metalness:.48,roughness:.18,emissive:0x0b2637,emissiveIntensity:.35}));water.position.set(0,.82,16);scene.add(water);
+ let crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.35),new THREE.MeshStandardMaterial({color:0x65d9ff,emissive:0x126b94,emissiveIntensity:1.45,metalness:.45,roughness:.18}));crystal.position.set(0,2.5,16);scene.add(crystal);
+ let crystalLight=new THREE.PointLight(0x4acbf4,1.2,18);crystalLight.position.set(0,3,16);scene.add(crystalLight);
+ // Transition trail from the city gates into the forest.
+ let trail=new THREE.Mesh(new THREE.PlaneGeometry(5,90),mat(0x514b3d,.98));trail.rotation.x=-Math.PI/2;trail.position.set(0,.025,-62);scene.add(trail);
+ // Dense forest, with layered irregular crowns, branches, roots and rocks.
+ let seed=93217;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<105;i++){
+  let x=(rand()-.5)*100,z=-25-rand()*105;
+  if(Math.abs(x)<5.2)continue;
+  const h=3.8+rand()*2.8,r=.55+rand()*.45;
+  let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.34,h,9),mat(0x45382f,.95));trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);
+  for(let b=0;b<3;b++){let branch=new THREE.Mesh(new THREE.CylinderGeometry(.055,.11,1.5,6),mat(0x514035));branch.position.set(x+(b-1)*.38,h*.62,z);branch.rotation.z=(b-1)*.48;branch.rotation.x=.25;scene.add(branch)}
+  for(let c=0;c<3;c++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(r*(1.15+rand()*.45),1),mat([0x294638,0x365542,0x435b43][i%3],.98));crown.scale.set(1.1,.85,1);crown.position.set(x+(rand()-.5)*.8,h*.82+c*.55,z+(rand()-.5)*.7);crown.castShadow=true;scene.add(crown)}
+  let rootMesh=new THREE.Mesh(new THREE.CylinderGeometry(.08,.22,1.15,6),mat(0x4b3b30));rootMesh.position.set(x+.38,.18,z);rootMesh.rotation.z=Math.PI/2;scene.add(rootMesh);
+ }
+ for(let i=0;i<48;i++){let x=(rand()-.5)*92,z=-28-rand()*94;if(Math.abs(x)<5)continue;let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+rand()*.8,1),mat(0x56605c,.95));rock.position.set(x,.25,z);rock.scale.y=.55;rock.castShadow=true;scene.add(rock)}
+ // Hero silhouette and articulated limbs; equipped armor/weapon are layered over this base.
+ player=new THREE.Group();
+ let body=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.82,8,16),mat(classes[active].color,.48,.32));body.position.y=1.28;body.castShadow=true;player.add(body);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.225,24,18),mat(0xd0aa8e,.72));head.position.y=2.05;head.castShadow=true;player.add(head);
+ let neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.22,12),mat(0xb58d75));neck.position.y=1.83;player.add(neck);
+ for(const side of [-1,1]){
+  let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.58,5,10),mat(0x283746,.55,.3));arm.position.set(side*.43,1.25,0);arm.rotation.z=side*.12;arm.castShadow=true;player.add(arm);
+  let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.62,5,10),mat(0x222d39,.72,.18));leg.position.set(side*.17,.48,0);leg.castShadow=true;player.add(leg);
+  let boot=new THREE.Mesh(new THREE.BoxGeometry(.27,.2,.42),mat(0x171f2b,.58,.22));boot.position.set(side*.17,.13,.08);player.add(boot);
+ }
+ scene.add(player);applyGearVisuals();
+ player.position.set(0,0,5);
+ zone='city';S.zone='city';
+ enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;
+ $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
 }
+
 function spawnOne(x,z,index=0){
  let mob=new THREE.Group();
  let body=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),mat(index%2?0x526d49:0x394f4c,.72,.12));
@@ -219,11 +292,13 @@ function selectNearestEnemy(){
 function addXP(amount){
  S.xp=(S.xp||0)+amount;
  if(S.deathPenalty&&amount>0){
-  S.hp=Math.min(characterStats().hp,S.hp+Math.max(1,Math.floor(amount/10)));
-  if(S.hp>0){S.deathPenalty=false;toast('Възстанови се чрез EXP!')}
-  else toast('EXP възстановява HP: '+Math.ceil(S.hp));
+  const recovery=Math.max(1,Math.floor(amount/10));
+  S.hpPenalty=Math.max(0,(S.hpPenalty||0)-recovery);
+  S.hp=Math.min(maxHP(),Math.max(0,S.hp)+recovery);
+  if(S.hpPenalty<=0){S.hpPenalty=0;S.deathPenalty=false;toast('Наказанието за HP е премахнато!')}
+  else toast('Възстановени HP: '+recovery+' · Оставащо наказание: -'+Math.ceil(S.hpPenalty));
  }
- while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;if(!S.deathPenalty)S.hp=classes[active].hp;S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}
+ while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=maxHP();S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}
 }
 function registerQuestKill(kind){if(!S.activeQuestId)return;let q=QUESTS.find(x=>x.id===S.activeQuestId);if(!q)return;let st=S.questState[q.id];if(!st||st.completed||st.claimed)return;if(q.kind==='any'||q.kind===kind){st.progress=Math.min(q.target,(st.progress||0)+1);if(st.progress>=q.target){st.completed=true;toast('Задачата е завършена: '+q.name)}}if(q.id==='first_hunt')S.questKills=st.progress}
 function attack(skill=false){
@@ -253,7 +328,11 @@ $('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('bat
  if((S.sp||0)<100){toast('Нужни са 100 SP за Battle Mode · '+Math.floor(S.sp||0)+'/100');return}
  S.sp=0;S.battle=true;S.battleUntil=Date.now()+30000;updateHud();save(false);toast('BATTLE MODE ACTIVATED · 30 сек.')
 };$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
-$('world').onclick=()=>{zone=zone==='city'?'frontier':'city';S.zone=zone;buildWorld();save(false);toast(zone==='city'?'В града':'В Frontier')};
+$('world').onclick=()=>{
+ if(zone==='city'){player.position.set(0,0,-34);zone='frontier';if(!enemies.length)spawnWave(5);toast('Пътуване до Corrupted Frontier')}
+ else{player.position.set(0,0,5);zone='city';enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;$('target').style.display='none';toast('Връщане в The Last Sanctuary')}
+ S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';save(false)
+};
 function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
 function closeModal(){$('modal').style.display='none'}
 $('modalClose').onclick=closeModal;
@@ -284,11 +363,11 @@ $('modalBody').addEventListener('click',e=>{
   const choice=e.target.dataset.deathchoice;
   S.pendingDeath=false;
   if(choice==='city'){
-   S.deathPenalty=false;S.hp=characterStats().hp;S.mp=classes[active].mp;
+   S.deathPenalty=false;S.hpPenalty=0;S.hp=characterStats().hp;S.mp=classes[active].mp;
    zone='city';S.zone='city';player.position.set(0,0,5);buildWorld();updateHud();save(false);
    toast('Върна се в града с пълни HP и MP.');
   }else if(choice==='stay'){
-   S.deathPenalty=true;S.hp=-Math.max(1,Math.ceil(characterStats().hp*.25));
+   S.deathPenalty=true;S.hpPenalty=Math.max(1,Math.ceil(characterStats().hp*.2));S.hp=maxHP();
    updateHud();save(false);
    toast('Остана на място с отрицателни HP. Печели EXP, за да се възстановиш.');
   }
@@ -370,7 +449,24 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04
   if(S.mp<classes[active].mp){S.mp=Math.min(classes[active].mp,S.mp+1.5*dt);hudTick+=dt;if(hudTick>=.25){hudTick=0;updateHud()}}
   saveTick+=dt;if(saveTick>=10){saveTick=0;save(false)}
   if(S.battle&&S.battleUntil&&Date.now()>=S.battleUntil){S.battle=false;S.battleUntil=0;updateHud();save(false);toast('Battle Mode ended')}
-if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(-forward.z,0,forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
+let mx=joy.x,my=joy.y;
+ if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
+ if(keys.KeyW||keys.ArrowUp)my+=1;if(keys.KeyS||keys.ArrowDown)my-=1;
+ const moveLen=Math.hypot(mx,my);if(moveLen>1){mx/=moveLen;my/=moveLen}
+ if(moveLen>.01){
+  let speed=(S.battle?5.2:3.6)*(sprinting||keys.ShiftLeft||keys.ShiftRight?1.55:1);
+  let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(-forward.z,0,forward.x);
+  player.position.addScaledVector(right,mx*speed*dt);player.position.addScaledVector(forward,my*speed*dt);
+  player.rotation.y=Math.atan2(right.x*mx-forward.x*my,right.z*mx-forward.z*my);
+ }
+ player.position.x=Math.max(-82,Math.min(82,player.position.x));player.position.z=Math.max(-128,Math.min(48,player.position.z));
+ const nextZone=player.position.z < -24?'frontier':'city';
+ if(nextZone!==zone){
+  zone=nextZone;S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
+  if(zone==='frontier'){spawnWave(5);toast('Навлезе в Corrupted Frontier')}
+  else{enemies.forEach(m=>scene.remove(m));enemies=[];enemy=null;$('target').style.display='none';toast('Пристигна в The Last Sanctuary')}
+  save(false);
+ }
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){let d=mob.position.distanceTo(player.position);
@@ -379,12 +475,11 @@ if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.
   mob.userData.hitAt=performance.now();
   const damage=Math.max(2,8-characterStats().def);
   S.hp-=damage;
-  const deathThreshold=S.deathPenalty?-characterStats().hp:0;
-  if(S.hp<=deathThreshold){
+  if(S.hp<=0){
    S.pendingDeath=true;save(false);
    openModal('ПОБЕДЕН СИ',`<p>Героят ти падна в битка. Избери как да продължиш:</p>
    <div class="entry"><b>ВРЪЩАНЕ В ГРАДА</b><p>Ще се върнеш в The Last Sanctuary с пълни HP и MP.</p><button data-deathchoice="city">ВЪРНИ МЕ В ГРАДА</button></div>
-   <div class="entry"><b>ОСТАНИ НА МЯСТО</b><p>Ще останеш на същото място с -25% от максималните HP. Всеки 10 EXP възстановява 1 HP. Докато си с отрицателни HP, чудовищата продължават да те атакуват. Ако получиш още щети до -100% от максималните HP, отново ще трябва да избереш как да продължиш.</p><button data-deathchoice="stay">ОСТАНИ И ПРОДЪЛЖИ</button></div>`);
+   <div class="entry"><b>ОСТАНИ НА МЯСТО</b><p>Ще останеш на място с пълна кръв спрямо намаления максимум: например 80/80 (-20), ако нормалният максимум е 100. Всеки 10 EXP възстановява 1 точка от максималните и текущите HP. Чудовищата продължават да те атакуват; при 0 HP отново ще избираш как да продължиш.</p><button data-deathchoice="stay">ОСТАНИ И ПРОДЪЛЖИ</button></div>`);
   }
   updateHud();save(false)
  }
