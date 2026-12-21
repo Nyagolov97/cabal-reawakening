@@ -9,14 +9,14 @@
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
 #hud{position:absolute;top:env(safe-area-inset-top,8px);left:8px;right:8px;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
 .panel{background:#101923d9;border:1px solid #6d8496;border-radius:10px;padding:8px 10px;font-size:12px;backdrop-filter:blur(6px)}
-.bar{height:7px;width:120px;background:#35434d;border-radius:9px;margin-top:3px;overflow:hidden}.fill{height:100%;width:100%;background:#c84c54}.mp{background:#438ed0}
+.bar{height:7px;width:120px;background:#35434d;border-radius:9px;margin-top:3px;overflow:hidden}.fill{height:100%;width:100%;background:#c84c54}.mp{background:#438ed0}.sp{background:#f0c431}
 #top{position:absolute;right:8px;top:82px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
 button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9px;padding:9px 10px;font-weight:800;font-size:11px;touch-action:manipulation}
 #controls{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom,12px);height:150px;pointer-events:none}
 #stick{position:absolute;left:18px;bottom:12px;width:116px;height:116px;border-radius:60px;background:#162b3b99;border:2px solid #90a5b4aa;pointer-events:auto;touch-action:none}
 #nub{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#a9bac8cc;border:2px solid #e5edf2}
 #actions{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(2,70px);gap:7px;pointer-events:auto}
-#actions button{height:48px}#top{max-width:76%;gap:4px}#top button{padding:7px 7px;font-size:9px}#modalBody .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#modalBody .stat{background:#263b4b;padding:9px;border-radius:8px}#modalBody .rarity-common{color:#d7e0e8}#modalBody .rarity-uncommon{color:#77d69b}#modalBody .rarity-rare{color:#75b9ff}#modalBody .rarity-epic{color:#d69aff}#modalBody button{margin:5px 4px 5px 0}#modalBody button:disabled{opacity:.55}#modalBody .entry{padding:9px 0;border-bottom:1px solid #506170;font-size:13px}
+#actions button{height:48px}#top{max-width:76%;gap:4px}#top button{padding:7px 7px;font-size:9px}#modalBody .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#modalBody .stat{background:#263b4b;padding:9px;border-radius:8px}#modalBody .rarity-common{color:#d7e0e8}#modalBody .rarity-uncommon{color:#77d69b}#modalBody .rarity-rare{color:#75b9ff}#modalBody .rarity-epic{color:#d69aff}#modalBody button{margin:5px 4px 5px 0}#modalBody button:disabled{opacity:.55}.worn-tag{display:inline-block;margin-top:7px;padding:5px 9px;border-radius:6px;background:#245b46;color:#a8f0c9;font-size:12px;font-weight:700;letter-spacing:.3px}#modalBody .entry{padding:9px 0;border-bottom:1px solid #506170;font-size:13px}
 #toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:#101923ee;padding:10px 16px;border:1px solid #9aafbd;border-radius:10px;display:none}
 #target{position:absolute;left:50%;top:74px;transform:translateX(-50%);text-align:center;min-width:160px;display:none}
 #hint{position:absolute;bottom:164px;left:12px;font-size:10px;color:#d4e0e8;background:#101923aa;padding:5px 8px;border-radius:7px}
@@ -29,7 +29,7 @@ button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9
 <div id="game"></div>
 <div id="loading"><div><h2>CABAL: REAWAKENING</h2><p>Зареждане на 3D света…</p><small>Първото зареждане изисква интернет връзка.</small><p id="loaderr"></p><a href="classic.html" style="color:#9ed2ff">Отвори предишната версия</a></div></div>
 <div id="hud">
- <div class="panel"><b id="hero">WARRIOR · Lv.1</b><div>HP <span id="hp">125/125</span></div><div class="bar"><div id="hpbar" class="fill"></div></div><div>MP <span id="mp">55/55</span></div><div class="bar"><div id="mpbar" class="fill mp"></div></div></div>
+ <div class="panel"><b id="hero">WARRIOR · Lv.1</b><div>HP <span id="hp">125/125</span></div><div class="bar"><div id="hpbar" class="fill"></div></div><div>MP <span id="mp">55/55</span></div><div class="bar"><div id="mpbar" class="fill mp"></div></div><div>SP <span id="sp">0/100</span></div><div class="bar"><div id="spbar" class="fill sp"></div></div></div>
  <div class="panel" style="text-align:right">LEV <b id="lev">100</b><br>EXP <span id="xp">0/100</span><br><span id="zone">SANCTUARY</span></div>
 </div>
 <div id="top"><button id="quest">QUEST</button><button id="inventory">BAG</button><button id="character">CHARACTER</button><button id="shop">SHOP</button><button id="world">CITY / FRONTIER</button><button id="class">CLASS</button><button id="save">SAVE</button></div>
@@ -69,13 +69,13 @@ const QUESTS=[
 ];
 
 let roster={};try{roster=JSON.parse(localStorage.getItem('cabal-roster-v10')||'{}')||{}}catch(e){}
-let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,questAccepted:false,questClaimed:false,questState:{},activeQuestId:null,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
+let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,battleUntil:0,sp:0,questAccepted:false,questClaimed:false,questState:{},activeQuestId:null,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
 try{active=localStorage.getItem('cabal-active-v11')||'Warrior'}catch(e){}
 S=roster[active]||fresh(active);
 S={...fresh(active),...S};
 S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Armor'];
 S.equipment={weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet',...(S.equipment||{})};
-S.questAccepted=!!S.questAccepted;S.questClaimed=!!S.questClaimed;S.kills=S.kills||0;S.potions=S.potions??3;
+S.questAccepted=!!S.questAccepted;S.questClaimed=!!S.questClaimed;S.kills=S.kills||0;S.potions=S.potions??3;S.sp=Math.max(0,Math.min(100,S.sp??0));
 S.questState=S.questState||{};
 if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.questState.first_hunt={progress:n,accepted:!!S.questAccepted,claimed:!!S.questClaimed,completed:!!S.questClaimed||n>=3};}
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
@@ -94,9 +94,28 @@ function dropLoot(){
  S.inventory=S.inventory||[];S.inventory.push(item);
  let v=ITEM_DB[item];toast('LOOT: '+item+' · '+v.rarity);
 }
-function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();$('potion').textContent='POTION ×'+(S.potions??3)}
+function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('sp').textContent=Math.floor(S.sp||0)+'/100';$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('spbar').style.width=Math.max(0,Math.min(100,S.sp||0))+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();$('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE'}
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function box(w,h,d,color,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m}
+function applyGearVisuals(){
+ if(!player)return;
+ const old=player.children.filter(o=>o.userData.gearVisual);
+ old.forEach(o=>{player.remove(o);if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
+ const eq=S.equipment||{},armor=eq.armor||'Apprentice Armor',weapon=eq.weapon||'Rusty Sword',accessory=eq.accessory||'Traveler Amulet';
+ const armorColors={'Apprentice Armor':0x91a9b5,'Guard Armor':0x607e9c,'Beast Hide Armor':0x66834c};
+ const armorColor=armorColors[armor]||0x8c73aa;
+ const armorMat=new THREE.MeshStandardMaterial({color:armorColor,metalness:.42,roughness:.38});
+ const chest=new THREE.Mesh(new THREE.CapsuleGeometry(.51,.94,5,12),armorMat);chest.position.y=1.16;chest.castShadow=true;chest.userData.gearVisual=true;player.add(chest);
+ const shoulderMat=new THREE.MeshStandardMaterial({color:armorColor,metalness:.55,roughness:.32});
+ for(const side of [-1,1]){let pad=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),shoulderMat);pad.scale.set(1,.72,1);pad.position.set(side*.48,1.63,0);pad.userData.gearVisual=true;player.add(pad)}
+ const weaponColors={'Rusty Sword':0x9ca9b2,'Iron Sword':0xc2d2df,'Forest Fang':0x68d88b,'Ancient Blade':0xb58aff};
+ const wc=weaponColors[weapon]||0xc2d2df;
+ const blade=new THREE.Mesh(new THREE.BoxGeometry(weapon==='Ancient Blade'?.19:.12,weapon==='Ancient Blade'?1.9:1.55,.18),new THREE.MeshStandardMaterial({color:wc,metalness:.85,roughness:.2,emissive:weapon==='Forest Fang'?0x164c22:weapon==='Ancient Blade'?0x32134e:0x000000,emissiveIntensity:.7}));
+ blade.position.set(.66,1.34,0);blade.rotation.z=-.2;blade.userData.gearVisual=true;player.add(blade);
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(.38,.12,.24),new THREE.MeshStandardMaterial({color:0xb38a45,metalness:.8,roughness:.25}));guard.position.set(.62,.67,0);guard.userData.gearVisual=true;player.add(guard);
+ const amulet=new THREE.Mesh(new THREE.OctahedronGeometry(.15),new THREE.MeshStandardMaterial({color:accessory==='Corrupted Talisman'?0xb15bdf:0x4fd8e8,metalness:.35,emissive:accessory==='Corrupted Talisman'?0x421052:0x12414c,emissiveIntensity:.8}));
+ amulet.position.set(0,1.72,.47);amulet.userData.gearVisual=true;player.add(amulet);
+}
 function buildWorld(){
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(zone==='city'?0x9db7c7:0x718a75);scene.fog=new THREE.Fog(zone==='city'?0x9db7c7:0x718a75,22,75);
@@ -116,7 +135,7 @@ function buildWorld(){
  }
  player=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,5,10),mat(classes[active].color,.55,.25));body.position.y=1.15;body.castShadow=true;player.add(body);
  let head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),mat(0xd8b69b));head.position.y=2;player.add(head);
- let blade=new THREE.Mesh(new THREE.BoxGeometry(.12,1.55,.18),mat(0xb9c9d4,.25,.8));blade.position.set(.62,1.3,0);blade.rotation.z=-.2;player.add(blade);scene.add(player);player.position.set(0,0,zone==='city'?5:0);
+ scene.add(player);applyGearVisuals();player.position.set(0,0,zone==='city'?5:0);
  if(zone==='frontier'){spawnWave(5);$('target').style.display='block'}else{$('target').style.display='none';enemy=null;enemies=[]}
  $('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
 }
@@ -143,7 +162,7 @@ function selectNearestEnemy(){
  $('target').style.display='block';$('targetname').textContent=enemy.userData.kind;
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
 }
-function addXP(amount){S.xp=(S.xp||0)+amount;while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;S.mp=classes[active].mp;toast('LEVEL UP! Ниво '+S.level)}}
+function addXP(amount){S.xp=(S.xp||0)+amount;while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}}
 function registerQuestKill(kind){if(!S.activeQuestId)return;let q=QUESTS.find(x=>x.id===S.activeQuestId);if(!q)return;let st=S.questState[q.id];if(!st||st.completed||st.claimed)return;if(q.kind==='any'||q.kind===kind){st.progress=Math.min(q.target,(st.progress||0)+1);if(st.progress>=q.target){st.completed=true;toast('Задачата е завършена: '+q.name)}}if(q.id==='first_hunt')S.questKills=st.progress}
 function attack(skill=false){
  if(zone!=='frontier'){toast('Отиди в Corrupted Frontier.');return}
@@ -155,19 +174,23 @@ function attack(skill=false){
  if(skill&&S.mp<15){toast('Недостатъчно MP');return}
  let dmg=(skill?48:26)+characterStats().atk+(S.battle?8:0);
  if(skill)S.mp-=15;
- enemy.userData.hp-=dmg;enemyHP=enemy.userData.hp;
+ enemy.userData.hp-=dmg;enemyHP=enemy.userData.hp;S.sp=Math.min(100,(S.sp||0)+(skill?10:6));
  enemy.scale.setScalar(1.13);setTimeout(()=>{if(enemy)enemy.scale.setScalar(1)},90);
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
  if(enemy.userData.hp<=0){
   let defeated=enemy,defeatedKind=defeated.userData.kind;scene.remove(defeated);enemies=enemies.filter(m=>m!==defeated);
-  S.kills=(S.kills||0)+1;registerQuestKill(defeatedKind);
+  S.kills=(S.kills||0)+1;S.sp=Math.min(100,(S.sp||0)+18);registerQuestKill(defeatedKind);
   dropLoot();S.lev+=25;addXP(35);toast('Победа! +25 LEV · +35 EXP');
   if(enemies.length){selectNearestEnemy()}else{enemy=null;$('target').style.display='none';toast('Групата е победена! Следва нова вълна.')}
   save(false);
  }else toast(skill?classes[active].skill+' · -'+dmg+' HP':'Удар · -'+dmg+' HP');
  updateHud();if(skill)save(false);
 }
-$('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('battle').onclick=()=>{S.battle=!S.battle;toast(S.battle?'Battle Mode ON':'Battle Mode OFF')};$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
+$('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('battle').onclick=()=>{
+ if(S.battle){S.battle=false;S.battleUntil=0;updateHud();save(false);toast('Battle Mode OFF');return}
+ if((S.sp||0)<100){toast('Нужни са 100 SP за Battle Mode · '+Math.floor(S.sp||0)+'/100');return}
+ S.sp=0;S.battle=true;S.battleUntil=Date.now()+30000;updateHud();save(false);toast('BATTLE MODE ACTIVATED · 30 сек.')
+};$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
 $('world').onclick=()=>{zone=zone==='city'?'frontier':'city';S.zone=zone;buildWorld();save(false);toast(zone==='city'?'В града':'В Frontier')};
 function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
 function closeModal(){$('modal').style.display='none'}
@@ -185,7 +208,7 @@ $('quest').onclick=renderQuestLog;
 $('inventory').onclick=()=>{
  let eq=S.equipment||{};
  let slots=['weapon','armor','accessory'].map(slot=>`<div class="entry"><b>${slot.toUpperCase()}</b>: ${eq[slot]||'Empty'}</div>`).join('');
- let items=(S.inventory||[]).map((n,i)=>`<div class="entry">${itemLabel(n)}<br><button data-equip="${n}">EQUIP</button></div>`).join('');
+ let items=(S.inventory||[]).map((n,i)=>{let worn=Object.values(eq).includes(n);return `<div class="entry">${itemLabel(n)}<br>${worn?'<span class="worn-tag">✓ ОБЛЕЧЕНО</span>':'<button data-equip="'+n+'">EQUIP</button>'}</div>`}).join('');
  openModal('EQUIPMENT & INVENTORY',`<h3>Equipped</h3>${slots}<h3>Backpack (${(S.inventory||[]).length})</h3>${items||'Няма предмети.'}`)
 };
 $('character').onclick=()=>{let c=characterStats(),g=gearStats();openModal('CHARACTER STATUS',`<div class="statgrid"><div class="stat">CLASS<br><b>${active}</b></div><div class="stat">LEVEL<br><b>${S.level}</b></div><div class="stat">HP<br><b>${Math.ceil(S.hp)} / ${c.hp}</b></div><div class="stat">MP<br><b>${Math.ceil(S.mp)} / ${c.mp}</b></div><div class="stat">ATTACK<br><b>${c.atk}</b> <small>(gear +${g.atk})</small></div><div class="stat">DEFENSE<br><b>${c.def}</b> <small>(gear +${g.def})</small></div><div class="stat">EXP<br><b>${S.xp}/${S.level*100}</b></div><div class="stat">LEV<br><b>${S.lev}</b></div></div><h3>Equipped</h3><p>Weapon: ${S.equipment?.weapon||'—'}</p><p>Armor: ${S.equipment?.armor||'—'}</p><p>Accessory: ${S.equipment?.accessory||'—'}</p>`)}
@@ -204,8 +227,8 @@ $('modalBody').addEventListener('click',e=>{
   if(q&&st&&st.accepted&&!st.claimed){st.accepted=false;st.progress=0;st.completed=false;if(S.activeQuestId===q.id)S.activeQuestId=null;if(q.id==='first_hunt'){S.questAccepted=false;S.questKills=0}save(false);toast('Отказа се от задачата: '+q.name);renderQuestLog()}
  }
  if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
- if(e.target.dataset.equip){let n=e.target.dataset.equip,v=ITEM_DB[n]||{slot:n.toLowerCase().includes('armor')?'armor':'weapon'};S.equipment=S.equipment||{};S.equipment[v.slot]=n;save(false);updateHud();$('inventory').click();toast('Екипирано: '+n)}
- if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];if(!S.inventory.includes(item))S.inventory.push(item);S.equipment=S.equipment||{};S.equipment[e.target.id==='buySword'?'weapon':'armor']=item;updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
+ if(e.target.dataset.equip){let n=e.target.dataset.equip,v=ITEM_DB[n]||{slot:n.toLowerCase().includes('armor')?'armor':'weapon'};S.equipment=S.equipment||{};S.equipment[v.slot]=n;applyGearVisuals();save(false);updateHud();$('inventory').click();toast('Екипирано: '+n)}
+ if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];if(!S.inventory.includes(item))S.inventory.push(item);S.equipment=S.equipment||{};S.equipment[e.target.id==='buySword'?'weapon':'armor']=item;applyGearVisuals();updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
 });
 $('save').onclick=save;
 const stick=$('stick'),nub=$('nub');let stickId=null;
@@ -213,7 +236,14 @@ function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId===stickId){stickId=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 rendererDomSetup();
 function rendererDomSetup(){let el=root;el.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS'&&e.clientX>130){drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)}});el.addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*.006;camDist=Math.max(4,Math.min(10,camDist+(e.clientY-drag.y)*.01));drag={x:e.clientX,y:e.clientY}}});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null)}
-function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(player){if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(-forward.z,0,forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
+let hudTick=0,saveTick=0;
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);
+ if(player){
+  // Passive MP regeneration: 1.5 MP per second. Level-up still restores the full MP bar.
+  if(S.mp<classes[active].mp){S.mp=Math.min(classes[active].mp,S.mp+1.5*dt);hudTick+=dt;if(hudTick>=.25){hudTick=0;updateHud()}}
+  saveTick+=dt;if(saveTick>=10){saveTick=0;save(false)}
+  if(S.battle&&S.battleUntil&&Date.now()>=S.battleUntil){S.battle=false;S.battleUntil=0;updateHud();save(false);toast('Battle Mode ended')}
+if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(-forward.z,0,forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){let d=mob.position.distanceTo(player.position);
