@@ -52,16 +52,21 @@ const classes={
  'Force Blader':{hp:105,mp:80,atk:16,def:3,skill:'Hex Strike',color:0xd59adf}
 };
 let roster={};try{roster=JSON.parse(localStorage.getItem('cabal-roster-v10')||'{}')||{}}catch(e){}
-let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false}}
+let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,questAccepted:false,questClaimed:false,inventory:['Rusty Sword','Apprentice Armor'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor'}}}
 try{active=localStorage.getItem('cabal-active-v11')||'Warrior'}catch(e){}
 S=roster[active]||fresh(active);
-let scene,camera,renderer,player,enemy,ground,clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone='city',enemyHP=80,lastAttack=0,targetEnemy=null;
+S={...fresh(active),...S};
+S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Armor'];
+S.equipment=S.equipment||{weapon:'Rusty Sword',armor:'Apprentice Armor'};
+S.questAccepted=!!S.questAccepted;S.questClaimed=!!S.questClaimed;S.kills=S.kills||0;S.potions=S.potions??3;
+let scene,camera,renderer,player,enemy,ground,clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
-function save(){roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);toast('Героят е запазен локално.')}
-function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase()}
+function save(show=true){try{S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
+function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();$('potion').textContent='POTION ×'+(S.potions??3)}
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
 function box(w,h,d,color,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m}
 function buildWorld(){
+ if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(zone==='city'?0x9db7c7:0x718a75);scene.fog=new THREE.Fog(zone==='city'?0x9db7c7:0x718a75,22,75);
  camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,150);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
@@ -83,22 +88,24 @@ function buildWorld(){
  if(zone==='frontier'){enemy=new THREE.Group();let eb=new THREE.Mesh(new THREE.DodecahedronGeometry(.8,1),mat(0x6d9c54));eb.position.y=1;enemy.add(eb);let eyes=new THREE.Mesh(new THREE.BoxGeometry(.6,.12,.1),mat(0xff4c35));eyes.position.set(0,1.35,.72);enemy.add(eyes);scene.add(enemy);enemy.position.set(3,0,-5);enemyHP=80;targetEnemy=enemy;$('target').style.display='block';$('targetbar').style.width='100%'}else{$('target').style.display='none';enemy=null}
  $('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
 }
-function attack(skill=false){if(zone!=='frontier'||!enemy){toast('Няма противник наблизо.');return}let now=performance.now();if(now-lastAttack<(skill?950:450))return;lastAttack=now;if(skill&&S.mp<15){toast('Недостатъчно MP');return}let dmg=skill?42+classes[active].atk:18+classes[active].atk;if(skill)S.mp-=15;enemyHP-=dmg;enemy.scale.setScalar(1.08);setTimeout(()=>enemy&&enemy.scale.setScalar(1),100);$('targetbar').style.width=Math.max(0,enemyHP/80*100)+'%';if(enemyHP<=0){scene.remove(enemy);enemy=null;$('target').style.display='none';S.kills=(S.kills||0)+1;S.lev+=25;S.xp+=35;if(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;toast('LEVEL UP!')}else toast('Победа! +25 LEV · +35 EXP');save()}else toast(skill?classes[active].skill:'Удар');updateHud()}
+function addXP(amount){S.xp=(S.xp||0)+amount;while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;S.mp=classes[active].mp;toast('LEVEL UP! Ниво '+S.level)}}
+function attack(skill=false){if(zone!=='frontier'||!enemy){toast('Няма противник наблизо.');return}if(player.position.distanceTo(enemy.position)>3.2){toast('Приближи се до противника.');return}let now=performance.now();if(now-lastAttack<(skill?950:450))return;lastAttack=now;if(skill&&S.mp<15){toast('Недостатъчно MP');return}let gear=(S.equipment?.weapon==='Iron Sword'?8:S.equipment?.weapon==='Knight Blade'?14:0);let dmg=(skill?42:18)+classes[active].atk+gear;if(skill)S.mp-=15;enemyHP-=dmg;enemy.scale.setScalar(1.08);setTimeout(()=>enemy&&enemy.scale.setScalar(1),100);$('targetbar').style.width=Math.max(0,enemyHP/80*100)+'%';if(enemyHP<=0){scene.remove(enemy);enemy=null;$('target').style.display='none';S.kills=(S.kills||0)+1;if(S.questAccepted&&!S.questClaimed)S.questKills=(S.questKills||0)+1;S.lev+=25;addXP(35);toast('Победа! +25 LEV · +35 EXP');save(false)}else toast(skill?classes[active].skill:'Удар');updateHud();if(skill)save(false)}
 $('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('battle').onclick=()=>{S.battle=!S.battle;toast(S.battle?'Battle Mode ON':'Battle Mode OFF')};$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
-$('world').onclick=()=>{zone=zone==='city'?'frontier':'city';buildWorld();toast(zone==='city'?'В града':'В Frontier')};
+$('world').onclick=()=>{zone=zone==='city'?'frontier':'city';S.zone=zone;buildWorld();save(false);toast(zone==='city'?'В града':'В Frontier')};
 function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
 function closeModal(){$('modal').style.display='none'}
 $('modalClose').onclick=closeModal;
 $('class').onclick=()=>{let body=Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
-$('quest').onclick=()=>openModal('QUEST LOG',`<div class="entry"><b>First Hunt</b><p>Победи 3 Corrupted Beasts.</p><p>Прогрес: ${S.kills||0}/3</p><p>Награда: 150 LEV и 100 EXP</p><button id="acceptQuest">ПРИЕМИ ЗАДАЧАТА</button><button id="claimQuest">ПОЛУЧИ НАГРАДА</button></div>`);
-$('inventory').onclick=()=>{let items=S.inventory||['Rusty Sword','Apprentice Armor','Traveler Amulet'];openModal('INVENTORY',items.map(n=>`<div class="entry">${n}</div>`).join('')||'Инвентарят е празен.')};
+$('quest').onclick=()=>openModal('QUEST LOG',`<div class="entry"><b>First Hunt</b><p>Победи 3 Corrupted Beasts.</p><p>Прогрес: ${S.questKills||0}/3</p><p>Награда: 150 LEV и 100 EXP</p><button id="acceptQuest">ПРИЕМИ ЗАДАЧАТА</button><button id="claimQuest">ПОЛУЧИ НАГРАДА</button></div>`);
+$('inventory').onclick=()=>{let items=S.inventory||['Rusty Sword','Apprentice Armor','Traveler Amulet'];openModal('INVENTORY',items.map(n=>`<div class="entry">${n} ${S.equipment?.weapon===n||S.equipment?.armor===n?'· ЕКИПИРАН':''}<button data-equip="${n}">EQUIP</button></div>`).join('')||'Инвентарят е празен.')};
 $('shop').onclick=()=>openModal('MERCHANT',`<div class="entry">Health Potion · 40 LEV <button id="buyPotion">КУПИ</button></div><div class="entry">Iron Sword · 180 LEV <button id="buySword">КУПИ</button></div><div class="entry">Guard Armor · 160 LEV <button id="buyArmor">КУПИ</button></div>`);
 $('modalBody').addEventListener('click',e=>{
- if(e.target.dataset.pickclass){let n=e.target.dataset.pickclass;if(n!==active){roster[active]=S;active=n;S=roster[n]||fresh(n);zone='city';buildWorld();updateHud();save();toast(roster[n]?'Героят е зареден':'Нов герой: '+n)}closeModal()}
- if(e.target.id==='acceptQuest'){S.questAccepted=true;toast('Задачата е приета');save();closeModal()}
- if(e.target.id==='claimQuest'){if((S.kills||0)>=3&&!S.questClaimed){S.questClaimed=true;S.lev+=150;S.xp+=100;updateHud();save();toast('Награда: 150 LEV · 100 EXP')}else toast('Първо победи 3 противника');closeModal()}
+ if(e.target.dataset.pickclass){let n=e.target.dataset.pickclass;if(n!==active){roster[active]=S;let existed=!!roster[n];active=n;S=roster[n]?{...fresh(n),...roster[n]}:fresh(n);zone=S.zone||'city';buildWorld();updateHud();save(false);toast(existed?'Героят е зареден':'Нов герой: '+n)}closeModal()}
+ if(e.target.id==='acceptQuest'){if(!S.questAccepted){S.questAccepted=true;S.questKills=0;toast('Задачата е приета')}else toast('Задачата вече е активна');save(false);closeModal()}
+ if(e.target.id==='claimQuest'){if(S.questAccepted&&(S.questKills||0)>=3&&!S.questClaimed){S.questClaimed=true;S.lev+=150;addXP(100);updateHud();save(false);toast('Награда: 150 LEV · 100 EXP')}else toast('Приеми задачата и победи 3 противника');closeModal()}
  if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
- if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){S.lev-=price;S.inventory=S.inventory||[];S.inventory.push(e.target.id==='buySword'?'Iron Sword':'Guard Armor');updateHud();save();toast('Предметът е купен')}else toast('Недостатъчно LEV')}
+ if(e.target.dataset.equip){let n=e.target.dataset.equip;S.equipment=S.equipment||{};if(n.toLowerCase().includes('armor'))S.equipment.armor=n;else S.equipment.weapon=n;save(false);$('inventory').click();toast('Екипирано: '+n)}
+ if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];if(!S.inventory.includes(item))S.inventory.push(item);S.equipment=S.equipment||{};S.equipment[e.target.id==='buySword'?'weapon':'armor']=item;updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
 });
 $('save').onclick=save;
 const stick=$('stick'),nub=$('nub');let stickId=null;
@@ -108,7 +115,7 @@ rendererDomSetup();
 function rendererDomSetup(){let el=root;el.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS'&&e.clientX>130){drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)}});el.addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*.006;camDist=Math.max(4,Math.min(10,camDist+(e.clientY-drag.y)*.01));drag={x:e.clientX,y:e.clientY}}});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null)}
 function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(player){if(joy.x||joy.y){let speed=S.battle?5.2:3.6;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(-forward.z,0,forward.x);player.position.addScaledVector(right,joy.x*speed*dt);player.position.addScaledVector(forward,-joy.y*speed*dt);player.rotation.y=Math.atan2(right.x*joy.x-forward.x*joy.y,right.z*joy.x-forward.z*joy.y)}
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
- if(enemy&&zone==='frontier'){let d=enemy.position.distanceTo(player.position);if(d>2.2){let v=player.position.clone().sub(enemy.position).normalize();enemy.position.addScaledVector(v,dt*.7)}}
+ if(enemy&&zone==='frontier'){let d=enemy.position.distanceTo(player.position);if(d>2.0){let v=player.position.clone().sub(enemy.position).normalize();enemy.position.addScaledVector(v,dt*.7)}else if(performance.now()-lastEnemyHit>1500){lastEnemyHit=performance.now();S.hp=Math.max(0,S.hp-Math.max(4,9-classes[active].def));if(S.hp<=0){S.hp=Math.ceil(classes[active].hp*.5);player.position.set(0,0,0);toast('Падна в битка. Възстановен си с половин HP.')}updateHud();save(false)}}
  renderer.render(scene,camera)}}
 addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 buildWorld();updateHud();$('loading').style.display='none';loop();
