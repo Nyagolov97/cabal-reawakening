@@ -151,7 +151,7 @@ if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.que
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
-let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,camDist=7.2,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,cameraPitch=0.24,camDist=6.2,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
@@ -288,8 +288,8 @@ async function loadWorldAssets(){
  const group=new THREE.Group();group.name='LicensedWorldAssets';importedWorldGroup=group;scene.add(group);
  const loader=new GLTFLoader();
  const items=[
-  {file:'assets/world/mossgate-passage.glb',position:[0,0,-28],scale:1.75,rotationY:0},
-  {file:'assets/world/highland-trail.glb',position:[48,-.1,-82],scale:1.45,rotationY:0},
+  {file:'assets/world/mossgate-passage.glb',position:[0,0,-28],scale:1.0,rotationY:0},
+  {file:'assets/world/highland-trail.glb',position:[0,0,-70],scale:1.15,rotationY:0},
   {file:'assets/world/mossy-forest-boulders.glb',position:[-10,0,-55],scale:1,rotationY:0},
   {file:'assets/world/woodland-bracken-fern.glb',position:[8,0,-48],scale:1.1,rotationY:0}
  ];
@@ -698,10 +698,11 @@ function updateRealWarriorAnimation(moving,sprinting,dt){
  characterMixer.update(dt);
 }
 
-const wolfLoader=new GLTFLoader();
+// v6.4: keep a lightweight visible wolf proxy on Android until the large rigged
+// wolf asset is validated in-device. The previous loader hid this proxy as soon
+// as any GLB mesh existed, even if the imported model rendered incorrectly.
 function spawnOne(x,z,index=0){
  let mob=new THREE.Group();
- // Visible low-poly wolf fallback; it remains available if the GLB fails to load.
  const fallback=new THREE.Group();
  const fur=new THREE.MeshStandardMaterial({color:0x626b70,roughness:.92});
  const darkFur=new THREE.MeshStandardMaterial({color:0x30383d,roughness:.95});
@@ -714,37 +715,18 @@ function spawnOne(x,z,index=0){
  for(const side of [-1,1]){
   const ear=new THREE.Mesh(new THREE.ConeGeometry(.065,.19,7),darkFur);
   ear.position.set(side*.12,.77,.34);ear.rotation.z=side*-.22;fallback.add(ear);
-  for(const z of [-.16,.22]){
+  for(const zLeg of [-.16,.22]){
    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.28,3,6),darkFur);
-   leg.position.set(side*.14,.22,z);fallback.add(leg);
+   leg.position.set(side*.14,.22,zLeg);fallback.add(leg);
   }
  }
  const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.34,7),darkFur);
  tail.rotation.x=-Math.PI/2;tail.position.set(0,.52,-.38);fallback.add(tail);
+ fallback.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  mob.add(fallback);
  let hp=90+(S.level-1)*8;
- mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body:fallback,dead:false,mixer:null,actions:{},wolf:null,moveState:'idle',loadToken:1};
+ mob.userData={hp,maxHp:hp,hitAt:0,kind:index%2?'Forest Stalker':'Corrupted Beast',phase:Math.random()*Math.PI*2,baseY:0,body:fallback,dead:false,mixer:null,actions:{},wolf:fallback,moveState:'idle',loadToken:1};
  mob.position.set(x,0,z);scene.add(mob);enemies.push(mob);
- wolfLoader.load('assets/creatures/arctic-wolf-rigged.glb',gltf=>{
-  if(!mob.parent || mob.userData.dead || !enemies.includes(mob)) return;
-  const wolf=gltf.scene;
-  let wolfMeshCount=0;wolf.traverse(o=>{if(o.isMesh)wolfMeshCount++;});
-  if(!wolfMeshCount){console.warn('Wolf GLB has no renderable mesh');return;}
-  const box=new THREE.Box3().setFromObject(wolf);
-  const size=box.getSize(new THREE.Vector3());
-  const scale=.58/Math.max(size.y,.001); // approx. 58 cm at shoulder height
-  wolf.scale.setScalar(scale);
-  wolf.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.visible=true;if(o.material){o.material.side=THREE.DoubleSide;o.material.needsUpdate=true;}}});
-  const grounded=new THREE.Box3().setFromObject(wolf);
-  wolf.position.y-=grounded.min.y;
-  wolf.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  fallback.visible=false;mob.add(wolf);mob.userData.body=wolf;mob.userData.wolf=wolf;
-  const mixer=new THREE.AnimationMixer(wolf),actions={};
-  for(const clip of gltf.animations) actions[clip.name.toLowerCase()]=mixer.clipAction(clip);
-  mob.userData.mixer=mixer;mob.userData.actions=actions;
-  const idle=actions.idle||actions.walk;
-  if(idle){idle.reset().play();mob.userData.moveState='idle';}
- },undefined,err=>console.warn('Wolf GLB failed to load',err));
  return mob;
 }
 function setWolfState(mob,state){
@@ -929,8 +911,8 @@ function rendererDomSetup(){
    lastPinch=d;drag=null;
   }else if(drag){
    yaw-=(e.clientX-drag.x)*.006;
-   // Vertical one-finger drag remains a convenient zoom gesture.
-   camDist+=(e.clientY-drag.y)*.012;clampZoom();
+   // One finger orbits horizontally and vertically; two fingers pinch to zoom.
+   cameraPitch=Math.max(-0.18,Math.min(0.82,cameraPitch+(e.clientY-drag.y)*.006));
    drag={x:e.clientX,y:e.clientY};
   }
  });
@@ -988,7 +970,7 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
  for(const mob of enemies){if(mob.userData.mixer)mob.userData.mixer.update(dt);if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
- let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.55,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.92,player.position.z);
+ const horizontal=Math.cos(cameraPitch)*camDist;let offset=new THREE.Vector3(Math.sin(yaw)*horizontal,Math.sin(cameraPitch)*camDist+1.05,Math.cos(yaw)*horizontal);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.12);camera.lookAt(player.position.x,1.0,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z);mob.rotation.y=Math.atan2(v.x,v.z);setWolfState(mob,'run')}
