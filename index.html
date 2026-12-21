@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — v5.1 Real GLB Warrior</title>
+<title>CABAL: Reawakening — v5.2 Real GLB Warrior Fix</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -516,29 +516,27 @@ async function loadRealWarriorModel(){
   model.scale.setScalar(scale);
   const scaledBounds=new THREE.Box3().setFromObject(model);
   model.position.y-=scaledBounds.min.y;
-  // Keep existing weapon/gear props, but replace the old procedural skin and hair.
-  const oldBones=player.userData.bones||{};
+  // v5.2: hide all old procedural body meshes; retain only gear props.
+  // Capture top-level gear roots before adding the imported model.
   const props=[];
-  player.traverse(o=>{if(o!==player && o.userData?.gearVisual) props.push(o)});
+  player.traverse(o=>{
+   if(o!==player && o.userData?.gearVisual && !o.parent?.userData?.gearVisual) props.push(o);
+  });
+  // Hide old body/face meshes, otherwise they overlap the imported human and
+  // produce the oversized green capsule-like appearance seen in the previous build.
+  player.traverse(o=>{
+   if(o!==player && o.isMesh && !o.userData?.gearVisual) o.visible=false;
+  });
   player.add(model);
   player.updateMatrixWorld(true);
   const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
-  // Reparent hand-held props to the imported skeleton, preserving their world transform.
+  // Reattach held equipment to the actual imported hand bones.
   for(const prop of props){
-   const oldParent=prop.parent;
-   const right=/right/i.test(oldParent?.name||'') || /Sword|Weapon|Bow|Staff/i.test(prop.name||'');
-   const target=bones[right?'RightHand':'LeftHand']||bones[right?'RightForeArm':'LeftForeArm'];
-   if(target){target.attach(prop);}
+   const label=(prop.name||'')+' '+(prop.parent?.name||'');
+   const isLeft=/left|shield|bow/i.test(label);
+   const target=bones[isLeft?'LeftHand':'RightHand']||bones[isLeft?'LeftForeArm':'RightForeArm'];
+   if(target) target.attach(prop);
   }
-  // Hide only the old skin/hair/weighted body meshes; retain existing gear meshes.
-  player.traverse(o=>{
-   if(o===player||o===model||o.userData?.gearVisual)return;
-   if(o.isMesh){
-    const mats=Array.isArray(o.material)?o.material:[o.material];
-    const isOldBody=mats.some(m=>m && (m.name==='Skin' || m.name==='Hair' || m.name==='Body'));
-    if(isOldBody || /Weighted_Torso|Weighted_Limbs_Head/.test(o.name||'')) o.visible=false;
-   }
-  });
   characterModel=model;
   characterModelReady=true;
   if(gltf.animations?.length){

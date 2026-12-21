@@ -21,3 +21,9 @@
 - Uses the imported walk/run animation clips where available.
 - Keeps the existing game systems and procedural fallback if model loading fails.
 - Requires the `assets/characters/` folder to be uploaded with the HTML files to the GitHub Pages repository root.
+
+
+## v5.2 – imported model visibility fix
+- Fixes the previous overlap: all procedural body/face meshes are hidden after the GLB character loads.
+- Keeps equipment meshes visible and reattaches top-level gear props to the imported left/right hand bones.
+- This addresses the capsule-like procedural body remaining visible over the real character.
