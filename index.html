@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — Android 3D v3.4</title>
+<title>CABAL: Reawakening — v4.9 Real GLB Characters</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -72,7 +72,7 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 }
 
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="game"></div>
@@ -91,6 +91,7 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 <div id="controls"><div id="stick"><div id="nub"></div></div><div id="actions"><button id="attack">ATTACK</button><button id="skill">SKILL</button><button id="battle">BATTLE</button><button id="potion">POTION</button></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id),root=$('game');
 const classes={
  Warrior:{hp:125,mp:55,atk:13,def:5,skill:'Power Slash',color:0xb9c8d4},
@@ -176,7 +177,44 @@ function updateHud(){
  $('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();
  $('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE';
 }
-function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
+// v4.8: procedural micro-surface maps add material breakup until authored PBR assets are integrated.
+// v4.9: real rigged GLB player models. The uploaded CC0 base characters are loaded at runtime.
+const avatarLoader=new GLTFLoader();
+let avatarLoadToken=0;
+function loadRealAvatar(){
+ const token=++avatarLoadToken;
+ const file=S.gender==='female'?'assets/characters/woman-base-character-rigged.glb':'assets/characters/man-base-character-rigged.glb';
+ avatarLoader.load(file,(gltf)=>{
+  if(token!==avatarLoadToken||!player)return;
+  const model=gltf.scene;
+  model.name='CABAL_Real_Human_'+S.gender;
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>{const c=m.clone();c.roughness=Math.max(.38,c.roughness??.65);c.envMapIntensity=1.0;return c}):o.material.clone();if(!Array.isArray(o.material)){o.material.roughness=Math.max(.38,o.material.roughness??.65);o.material.envMapIntensity=1.0;}}}});
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+  const targetHeight=1.92;const scale=targetHeight/Math.max(.001,size.y);model.scale.setScalar(scale);
+  const scaledBounds=new THREE.Box3().setFromObject(model);model.position.y-=scaledBounds.min.y;
+  // Hide the former procedural body/rig, retaining the player root and its movement/collision logic.
+  for(const child of [...player.children]){child.visible=false;}
+  player.add(model);
+  const boneMap={};model.traverse(o=>{if(o.isBone)boneMap[o.name]=o;});
+  player.userData.bones={RightWrist:boneMap.RightHand,LeftWrist:boneMap.LeftHand,RightHand:boneMap.RightHand,LeftHand:boneMap.LeftHand,Head:boneMap.Head};
+  player.userData.limbRig=null;player.userData.skinnedMeshes=[];
+  const mixer=new THREE.AnimationMixer(model);
+  const clips=gltf.animations||[];
+  const walk=clips.find(c=>/walk/i.test(c.name))||clips[0];
+  const run=clips.find(c=>/run/i.test(c.name))||walk;
+  player.userData.avatarMixer=mixer;player.userData.avatarActions={walk:walk?mixer.clipAction(walk):null,run:run?mixer.clipAction(run):null};
+  applyGearVisuals();
+  toast('Реалистичният '+(S.gender==='female'?'женски':'мъжки')+' Warrior е зареден.');
+ },undefined,(err)=>{console.error('GLB avatar load failed',err);toast('Неуспешно зареждане на 3D героя. Провери assets/characters.');});
+}
+function makeNoiseTexture(base=128,amplitude=18,size=256){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size);
+ for(let i=0;i<img.data.length;i+=4){const n=Math.max(0,Math.min(255,base+(Math.random()-.5)*amplitude));img.data[i]=img.data[i+1]=img.data[i+2]=n;img.data[i+3]=255;}
+ ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.NoColorSpace;return t;
+}
+const skinRoughnessMap=makeNoiseTexture(188,24),metalRoughnessMap=makeNoiseTexture(88,46),clothRoughnessMap=makeNoiseTexture(205,20);
+function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,roughnessMap:rough>.5?clothRoughnessMap:metalRoughnessMap})}
 function box(w,h,d,color,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m}
 function applyGearVisuals(){
  if(!player)return;
@@ -185,9 +223,9 @@ function applyGearVisuals(){
  const eq=S.equipment||{},armor=eq.armor||'Apprentice Armor',weapon=eq.weapon||'Rusty Sword',accessory=eq.accessory||'Traveler Amulet';
  const armorColors={'Apprentice Armor':0x91a9b5,'Guard Armor':0x607e9c,'Beast Hide Armor':0x66834c};
  const armorColor=armorColors[armor]||0x8c73aa;
- const armorMat=new THREE.MeshStandardMaterial({color:armorColor,metalness:.42,roughness:.38});
+ const armorMat=new THREE.MeshPhysicalMaterial({color:armorColor,metalness:.72,roughness:.29,roughnessMap:metalRoughnessMap,clearcoat:.38,clearcoatRoughness:.24});
  const chest=new THREE.Mesh(new THREE.CapsuleGeometry(.51,.94,5,12),armorMat);chest.position.y=1.16;chest.castShadow=true;chest.userData.gearVisual=true;player.add(chest);
- const shoulderMat=new THREE.MeshStandardMaterial({color:armorColor,metalness:.55,roughness:.32});
+ const shoulderMat=new THREE.MeshPhysicalMaterial({color:armorColor,metalness:.76,roughness:.25,roughnessMap:metalRoughnessMap,clearcoat:.4,clearcoatRoughness:.22});
  for(const side of [-1,1]){let pad=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),shoulderMat);pad.scale.set(1,.72,1);pad.position.set(side*.48,1.63,0);pad.userData.gearVisual=true;player.add(pad)}
  // Class-specific weapon families inspired by classic MMORPG roles. The equipped
  // weapon's material/rarity changes the finish, while each class keeps its own silhouette.
@@ -205,7 +243,7 @@ function applyGearVisuals(){
   blade(weapon==='Ancient Blade'?.22:.15,weapon==='Ancient Blade'?1.35:1.08,.09);
   part(new THREE.ConeGeometry(.075,.18,4),metal,0,-1.28,0,Math.PI);
  }else if(active==='Blader'){
-  for(const side of [-1,1]){const g=new THREE.Group();g.position.x=side*.13;weaponRoot.add(g);const h=new THREE.Mesh(new THREE.BoxGeometry(.075,1.08,.07),metal);h.position.y=-.63;h.rotation.z=side*.12;h.castShadow=true;h.userData.gearVisual=true;g.add(h);const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.34,8),grip);handle.position.y=-.05;handle.castShadow=true;handle.userData.gearVisual=true;g.add(handle);const cross=new THREE.Mesh(new THREE.BoxGeometry(.25,.06,.08),gold);cross.position.y=-.22;cross.castShadow=true;cross.userData.gearVisual=true;g.add(cross)}
+  // Dual blades are mounted separately, one per wrist below.
  }else if(active==='Wizard'){
   part(new THREE.CylinderGeometry(.035,.055,1.35,10),grip,0,-.48,0);
   part(new THREE.TorusGeometry(.18,.035,8,18),gold,0,-1.13,0);
@@ -213,18 +251,36 @@ function applyGearVisuals(){
  }else if(active==='Force Archer'){
   const bow=new THREE.Mesh(new THREE.TorusGeometry(.48,.045,8,24,Math.PI),metal);bow.position.set(0,-.56,0);bow.rotation.z=Math.PI/2;bow.castShadow=true;bow.userData.gearVisual=true;weaponRoot.add(bow);
   part(new THREE.CylinderGeometry(.012,.012,1.02,6),gold,0,-.55,.015);
-  const arrow=part(new THREE.CylinderGeometry(.018,.018,.72,6),metal,.12,-.58,.04,-.12);arrow.rotation.z=-.12;
- }else if(active==='Force Shielder'){
+ }else if(active==='Force Shielder') {
   part(new THREE.CylinderGeometry(.04,.05,.38,9),grip,0,-.08,0);part(new THREE.BoxGeometry(.36,.07,.1),gold,0,-.27,0);blade(.14,1.02,.09);
-  const shield=new THREE.Mesh(new THREE.CylinderGeometry(.42,.34,.12,6),new THREE.MeshStandardMaterial({color:0x607f9c,metalness:.68,roughness:.28}));shield.position.set(-.55,-.55,.04);shield.rotation.z=Math.PI/2;shield.castShadow=true;shield.userData.gearVisual=true;weaponRoot.add(shield);
-  part(new THREE.OctahedronGeometry(.12),gold,-.55,-.55,.12);
  }else if(active==='Force Blader'){
   part(new THREE.CylinderGeometry(.04,.045,.38,9),grip,0,-.08,0);part(new THREE.BoxGeometry(.34,.07,.1),gold,0,-.27,0);blade(.13,1.13,.08);
   part(new THREE.OctahedronGeometry(.18),new THREE.MeshStandardMaterial({color:0xa66bdb,emissive:0x4d1b77,emissiveIntensity:.9,metalness:.3}),.28,-.72,.04);
  }
  const rightWrist=player.userData.bones?.RightWrist;
- if(rightWrist){rightWrist.add(weaponRoot);weaponRoot.position.set(0,-.02,.08);weaponRoot.rotation.x=.12;weaponRoot.rotation.z=-.12}
- else {player.add(weaponRoot);weaponRoot.position.set(.66,1.34,0)}
+ const leftWrist=player.userData.bones?.LeftWrist;
+ const mountWeapon=(root,hand,offset={x:0,y:-.02,z:.08},rot={x:.12,y:0,z:-.12})=>{
+  const socket=hand==='left'?leftWrist:rightWrist;
+  if(socket){socket.add(root);root.position.set(offset.x,offset.y,offset.z);root.rotation.set(rot.x,rot.y,rot.z)}
+  else{player.add(root);root.position.set(hand==='left'?-0.66:0.66,1.34,0)}
+ };
+ if(active==='Blader'){
+  const leftBlade=new THREE.Group(),rightBlade=new THREE.Group();
+  const makeBlade=(root,tilt)=>{const h=new THREE.Mesh(new THREE.BoxGeometry(.075,1.08,.07),metal);h.position.y=-.63;h.rotation.z=tilt;h.castShadow=true;h.userData.gearVisual=true;root.add(h);const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.34,8),grip);handle.position.y=-.05;handle.castShadow=true;handle.userData.gearVisual=true;root.add(handle);const cross=new THREE.Mesh(new THREE.BoxGeometry(.25,.06,.08),gold);cross.position.y=-.22;cross.castShadow=true;cross.userData.gearVisual=true;root.add(cross)};
+  makeBlade(leftBlade,-.12);makeBlade(rightBlade,.12);
+  mountWeapon(leftBlade,'left',{x:0,y:-.02,z:.08},{x:.12,y:0,z:.12});mountWeapon(rightBlade,'right');
+ }else if(active==='Force Shielder'){
+  mountWeapon(weaponRoot,'right');
+  const shieldRoot=new THREE.Group();shieldRoot.userData.gearVisual=true;
+  const shield=new THREE.Mesh(new THREE.CylinderGeometry(.42,.34,.12,6),new THREE.MeshStandardMaterial({color:0x607f9c,metalness:.68,roughness:.28}));shield.position.set(-.02,-.55,.04);shield.rotation.z=Math.PI/2;shield.castShadow=true;shield.userData.gearVisual=true;shieldRoot.add(shield);
+  const emblem=new THREE.Mesh(new THREE.OctahedronGeometry(.12),gold);emblem.position.set(-.02,-.55,.12);emblem.userData.gearVisual=true;shieldRoot.add(emblem);
+  mountWeapon(shieldRoot,'left',{x:0,y:-.02,z:.08},{x:.12,y:0,z:.12});
+ }else if(active==='Force Archer'){
+  mountWeapon(weaponRoot,'left',{x:0,y:-.02,z:.08},{x:.12,y:0,z:.12});
+  const arrowRoot=new THREE.Group();arrowRoot.userData.gearVisual=true;
+  const arrow=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.72,6),metal);arrow.position.set(0,-.48,.06);arrow.rotation.z=-.12;arrow.castShadow=true;arrow.userData.gearVisual=true;arrowRoot.add(arrow);
+  mountWeapon(arrowRoot,'right');
+ }else{mountWeapon(weaponRoot,'right');}
  const amulet=new THREE.Mesh(new THREE.OctahedronGeometry(.15),new THREE.MeshStandardMaterial({color:accessory==='Corrupted Talisman'?0xb15bdf:0x4fd8e8,metalness:.35,emissive:accessory==='Corrupted Talisman'?0x421052:0x12414c,emissiveIntensity:.8}));
  amulet.position.set(0,1.72,.47);amulet.userData.gearVisual=true;player.add(amulet);
 }
@@ -234,13 +290,16 @@ function buildWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
  camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xb9d8ef,0x18251f,1.25));
- let sun=new THREE.DirectionalLight(0xffdfb2,2.4);sun.position.set(-24,32,18);sun.castShadow=true;
- sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;scene.add(sun);
- let rim=new THREE.DirectionalLight(0x54b8d7,.72);rim.position.set(18,10,-32);scene.add(rim);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.setClearColor(0x9eabb6,1);root.replaceChildren(renderer.domElement);
+ // v4.8 cinematic lighting and PBR micro-surface response: broad sky fill, warm key and cool bounce.
+ scene.add(new THREE.HemisphereLight(0xc8dcf0,0x34302a,1.45));
+ scene.add(new THREE.AmbientLight(0xffffff,.22));
+ let sun=new THREE.DirectionalLight(0xffe2c2,3.0);sun.position.set(-24,32,18);sun.castShadow=true;
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.bias=-0.00018;sun.shadow.normalBias=.025;sun.shadow.radius=3;scene.add(sun);
+ let rim=new THREE.DirectionalLight(0x91c9ed,1.05);rim.position.set(18,10,-32);scene.add(rim);
+ let fill=new THREE.DirectionalLight(0xffc58d,.38);fill.position.set(8,6,24);scene.add(fill);
  // One continuous terrain surface: sanctuary in the south, frontier forest to the north.
  let floor=new THREE.Mesh(new THREE.PlaneGeometry(190,230,1,1),new THREE.MeshStandardMaterial({color:0x34433f,roughness:.96,metalness:.015}));
  floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,-25);floor.receiveShadow=true;scene.add(floor);
@@ -285,7 +344,10 @@ function buildWorld(){
  // the Skeleton is kept on the character for later GLTF/skinned-mesh migration.
  player=new THREE.Group();
  const female=S.gender==='female';
- const skin=mat(0xd0aa8e,.72),bodyMat=mat(classes[active].color,.48,.32);
+ const skin=new THREE.MeshPhysicalMaterial({color:female?0xd8b49a:0xc99d82,roughness:.66,roughnessMap:skinRoughnessMap,metalness:0,clearcoat:.12,clearcoatRoughness:.58}),bodyMat=new THREE.MeshStandardMaterial({color:classes[active].color,roughness:.58,roughnessMap:clothRoughnessMap,metalness:.18});
+ const classArmorPalette={'Warrior':0x53677b,'Blader':0x3f6264,'Wizard':0x51436f,'Force Archer':0x416c78,'Force Shielder':0x596a7d,'Force Blader':0x67476f};
+ const classTrimPalette={'Warrior':0xc4a66e,'Blader':0x70b7ad,'Wizard':0xa68be2,'Force Archer':0x77cbdc,'Force Shielder':0xc4d0d8,'Force Blader':0xc28ae0};
+ const classArmor=classArmorPalette[active]||0x53677b, classTrim=classTrimPalette[active]||0xc4a66e;
  const rigRoot=new THREE.Bone();rigRoot.name='Root';rigRoot.position.y=0;player.add(rigRoot);
  const pelvis=new THREE.Bone();pelvis.name='Hips';pelvis.position.y=.82;rigRoot.add(pelvis);
  const spine=new THREE.Bone();spine.name='Spine';spine.position.y=.12;pelvis.add(spine);
@@ -296,7 +358,7 @@ function buildWorld(){
  // torso, neck and head follow the central bone chain
  // v3.5: torso is a real weighted SkinnedMesh, deforming across the hips/spine/chest joints.
  // Neck and head skin are included in the weighted limb/head SkinnedMesh below.
- const hairMat=mat(female?0x382536:0x252b35,.88);
+ const hairMat=new THREE.MeshPhysicalMaterial({color:female?0x382536:0x252b35,roughness:.42,roughnessMap:clothRoughnessMap,metalness:0,clearcoat:.28,clearcoatRoughness:.34});
  // Human-like skull and face: skin is the base surface; hair is a separate cap/locks.
  boneMesh(headBone,new THREE.SphereGeometry(female?.222:.228,24,18),skin,[0,.245,-.015],[.91,1.12,.94]);
  const hairCap=boneMesh(headBone,new THREE.SphereGeometry(.235,20,14),hairMat,[0,.285,-.045],[1.01,.72,1.02]);
@@ -328,6 +390,12 @@ function buildWorld(){
  boneMesh(headBone,new THREE.SphereGeometry(.034,12,10),faceMat,[0,.085,.205],[.72,.95,1.35]);
  boneMesh(headBone,new THREE.CapsuleGeometry(.018,.095,4,8),lipMat,[0,.005,.191],[1,.42,.7]);
  boneMesh(headBone,new THREE.CapsuleGeometry(.009,.055,4,8),faceMat,[0,.065,.222],[1,1.35,.8]);
+ // Subtle cheek planes, nose bridge and chin create a more readable human face.
+ boneMesh(headBone,new THREE.CapsuleGeometry(.018,.075,4,8),faceMat,[0,.105,.218],[.9,1.25,1.15]);
+ for(const side of [-1,1]){
+  boneMesh(headBone,new THREE.SphereGeometry(.052,12,9),faceMat,[side*.125,.065,.155],[1.05,.72,.72]);
+  boneMesh(headBone,new THREE.SphereGeometry(.025,10,8),lipMat,[side*.012,-.065,.195],[.7,.5,.55]);
+ }
  if(!female){
   // Short beard/stubble accent for a more mature warrior silhouette.
   boneMesh(headBone,new THREE.SphereGeometry(.115,14,10),mat(0x343039,.95),[0,-.015,.075],[.9,.48,.85]);
@@ -343,8 +411,8 @@ function buildWorld(){
   const wrist=new THREE.Bone();wrist.name=side<0?'LeftWrist':'RightWrist';wrist.position.y=-.30;elbow.add(wrist);
   // Arm skin geometry is generated as a weighted SkinnedMesh after skeleton creation.
   // Layered steel shoulder guards are parented to the shoulder bones.
-  const armorMat=mat(female?0x78899a:0x697b8d,.32,.78);
-  const trimMat=mat(0xc5a66b,.28,.72);
+  const armorMat=mat(classArmor,.32,.78);
+  const trimMat=mat(classTrim,.28,.72);
   boneMesh(shoulder,new THREE.SphereGeometry(.19,14,10),armorMat,[side*.015,-.015,0],[1.12,.62,1.18]);
   boneMesh(shoulder,new THREE.SphereGeometry(.195,12,8),trimMat,[side*.015,.015,.012],[1.13,.12,1.2]);
   arms.push({pivot:shoulder,side,elbow,wrist});bones.push(shoulder,elbow,wrist);
@@ -372,7 +440,7 @@ function buildWorld(){
  }
  // v4.4: layered chest armour and waist belt are attached to their owning bones.
  // These details remain aligned during torso twist and hip movement.
- const chestArmorMat=mat(0x53677b,.28,.82), chestTrimMat=mat(0xc4a66e,.3,.72);
+ const chestArmorMat=mat(classArmor,.28,.82), chestTrimMat=mat(classTrim,.3,.72);
  const chestPlate=boneMesh(chestBone,new THREE.SphereGeometry(.31,20,14),chestArmorMat,[0,-.005,.045],[1.12,1.12,.55]);
  chestPlate.name='Warrior_Chest_Plate';
  for(const side of [-1,1]){
@@ -380,6 +448,13 @@ function buildWorld(){
    trim.rotation.z=side*.16;
  }
  boneMesh(pelvis,new THREE.TorusGeometry(.245,.035,8,20),chestTrimMat,[0,-.015,.015],[1,.72,1]);
+ // Layered waist plates and abdominal seams make the torso read as fitted armour rather than a plain capsule.
+ for(const side of [-1,1]){
+  const waist=boneMesh(pelvis,new THREE.SphereGeometry(.16,14,10),chestArmorMat,[side*.17,-.10,.045],[.82,.48,.42]);
+  waist.rotation.z=side*.18;
+  const abdominal=boneMesh(spine,new THREE.CapsuleGeometry(.018,.24,4,8),chestTrimMat,[side*.095,-.12,.17],[1,.85,.7]);
+  abdominal.rotation.z=side*.12;
+ }
  const skeleton=new THREE.Skeleton(bones);skeleton.calculateInverses();
  // Build a continuous torso surface and assign blended vertex weights to Hips, Spine and Chest.
  const torsoGeo=new THREE.CapsuleGeometry(female?.285:.32,female?.72:.82,12,24);
@@ -440,6 +515,7 @@ function buildWorld(){
  player.userData.limbRig={arms,legs,body:spine};player.userData.combatAnim={type:'',until:0,hitUntil:0};
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
+ loadRealAvatar();
  zone='city';S.zone='city';
  enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
@@ -500,6 +576,7 @@ function attack(skill=false){
  if(!enemies.length){spawnWave(5);toast('Нова група чудовища!');return}
  selectNearestEnemy();
  let d=player.position.distanceTo(enemy.position);
+ const ranged=['Wizard','Force Archer','Force Blader'].includes(active);
  if(d>3.6){toast('Приближи се до '+enemy.userData.kind+' · '+d.toFixed(1)+' m');return}
  let now=performance.now();if(now-lastAttack<(skill?900:380))return;lastAttack=now;
  if(skill&&S.mp<15){toast('Недостатъчно MP');return}
@@ -663,6 +740,13 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
   // making the character walk forward while looking backward.
   player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
   // Head and eyes inherit the same world-facing rotation from the character root.
+ }
+ const avatarMixer=player.userData.avatarMixer,avatarActions=player.userData.avatarActions;
+ if(avatarMixer){
+  const wanted=movingNow?(sprinting||keys.ShiftLeft||keys.ShiftRight?'run':'walk'):null;
+  const current=player.userData.currentAvatarAction;
+  if(wanted!==current){if(current&&avatarActions?.[current])avatarActions[current].fadeOut(.18);if(wanted&&avatarActions?.[wanted]){avatarActions[wanted].reset().fadeIn(.18).play();}player.userData.currentAvatarAction=wanted;}
+  avatarMixer.update(dt);
  }
  const rig=player.userData.limbRig;
  if(rig){const gait=movingNow?Math.sin(animTime*(sprinting||keys.ShiftLeft||keys.ShiftRight?13:9))*.62:Math.sin(animTime*2.2)*.035;
