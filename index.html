@@ -16,7 +16,7 @@ button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9
 #stick{position:absolute;left:18px;bottom:12px;width:116px;height:116px;border-radius:60px;background:#162b3b99;border:2px solid #90a5b4aa;pointer-events:auto;touch-action:none}
 #nub{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#a9bac8cc;border:2px solid #e5edf2}
 #actions{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(2,70px);gap:7px;pointer-events:auto}
-#actions button{height:48px}#top{max-width:76%;gap:4px}#top button{padding:7px 7px;font-size:9px}#modalBody .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#modalBody .stat{background:#263b4b;padding:9px;border-radius:8px}#modalBody .rarity-common{color:#d7e0e8}#modalBody .rarity-uncommon{color:#77d69b}#modalBody .rarity-rare{color:#75b9ff}#modalBody .rarity-epic{color:#d69aff}#modalBody button{margin:5px 4px 5px 0}#modalBody .entry{padding:9px 0;border-bottom:1px solid #506170;font-size:13px}
+#actions button{height:48px}#top{max-width:76%;gap:4px}#top button{padding:7px 7px;font-size:9px}#modalBody .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#modalBody .stat{background:#263b4b;padding:9px;border-radius:8px}#modalBody .rarity-common{color:#d7e0e8}#modalBody .rarity-uncommon{color:#77d69b}#modalBody .rarity-rare{color:#75b9ff}#modalBody .rarity-epic{color:#d69aff}#modalBody button{margin:5px 4px 5px 0}#modalBody button:disabled{opacity:.55}#modalBody .entry{padding:9px 0;border-bottom:1px solid #506170;font-size:13px}
 #toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:#101923ee;padding:10px 16px;border:1px solid #9aafbd;border-radius:10px;display:none}
 #target{position:absolute;left:50%;top:74px;transform:translateX(-50%);text-align:center;min-width:160px;display:none}
 #hint{position:absolute;bottom:164px;left:12px;font-size:10px;color:#d4e0e8;background:#101923aa;padding:5px 8px;border-radius:7px}
@@ -62,18 +62,28 @@ const ITEM_DB={
  'Corrupted Talisman':{slot:'accessory',atk:5,def:4,rarity:'Rare'},
  'Ancient Blade':{slot:'weapon',atk:19,def:0,rarity:'Epic'}
 };
+const QUESTS=[
+ {id:'first_hunt',name:'First Hunt',desc:'Победи 3 Corrupted Beasts.',target:3,kind:'Corrupted Beast',rewardLev:150,rewardXP:100},
+ {id:'forest_cleanse',name:'Forest Cleanse',desc:'Победи 5 Forest Stalkers.',target:5,kind:'Forest Stalker',rewardLev:300,rewardXP:180},
+ {id:'frontier_guardian',name:'Frontier Guardian',desc:'Победи 10 чудовища от всякакъв вид.',target:10,kind:'any',rewardLev:600,rewardXP:350}
+];
 
 let roster={};try{roster=JSON.parse(localStorage.getItem('cabal-roster-v10')||'{}')||{}}catch(e){}
-let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,questAccepted:false,questClaimed:false,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
+let active='Warrior',S;function fresh(n){let c=classes[n];return {heroClass:n,level:1,xp:0,lev:100,hp:c.hp,mp:c.mp,potions:3,kills:0,battle:false,questAccepted:false,questClaimed:false,questState:{},activeQuestId:null,inventory:['Rusty Sword','Apprentice Armor','Traveler Amulet'],equipment:{weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet'}}}
 try{active=localStorage.getItem('cabal-active-v11')||'Warrior'}catch(e){}
 S=roster[active]||fresh(active);
 S={...fresh(active),...S};
 S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Armor'];
 S.equipment={weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet',...(S.equipment||{})};
 S.questAccepted=!!S.questAccepted;S.questClaimed=!!S.questClaimed;S.kills=S.kills||0;S.potions=S.potions??3;
+S.questState=S.questState||{};
+if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.questState.first_hunt={progress:n,accepted:!!S.questAccepted,claimed:!!S.questClaimed,completed:!!S.questClaimed||n>=3};}
+for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
+if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
+S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
 let scene,camera,renderer,player,enemy,ground,enemies=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
-function save(show=true){try{S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
+function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
 function gearStats(){let a=0,d=0;for(let item of Object.values(S.equipment||{})){let v=ITEM_DB[item];if(v){a+=v.atk;d+=v.def}}return {atk:a,def:d}}
 function characterStats(){let c=classes[active],g=gearStats();return {hp:c.hp+(S.level-1)*10,mp:c.mp,atk:c.atk+(S.level-1)*2+g.atk,def:c.def+g.def}}
 function rarityClass(r){return 'rarity-'+String(r||'Common').toLowerCase()}
@@ -134,6 +144,7 @@ function selectNearestEnemy(){
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
 }
 function addXP(amount){S.xp=(S.xp||0)+amount;while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=classes[active].hp;S.mp=classes[active].mp;toast('LEVEL UP! Ниво '+S.level)}}
+function registerQuestKill(kind){if(!S.activeQuestId)return;let q=QUESTS.find(x=>x.id===S.activeQuestId);if(!q)return;let st=S.questState[q.id];if(!st||st.completed||st.claimed)return;if(q.kind==='any'||q.kind===kind){st.progress=Math.min(q.target,(st.progress||0)+1);if(st.progress>=q.target){st.completed=true;toast('Задачата е завършена: '+q.name)}}if(q.id==='first_hunt')S.questKills=st.progress}
 function attack(skill=false){
  if(zone!=='frontier'){toast('Отиди в Corrupted Frontier.');return}
  if(!enemies.length){spawnWave(5);toast('Нова група чудовища!');return}
@@ -148,8 +159,8 @@ function attack(skill=false){
  enemy.scale.setScalar(1.13);setTimeout(()=>{if(enemy)enemy.scale.setScalar(1)},90);
  $('targetbar').style.width=Math.max(0,enemyHP/enemy.userData.maxHp*100)+'%';
  if(enemy.userData.hp<=0){
-  let defeated=enemy;scene.remove(defeated);enemies=enemies.filter(m=>m!==defeated);
-  S.kills=(S.kills||0)+1;if(S.questAccepted&&!S.questClaimed)S.questKills=(S.questKills||0)+1;
+  let defeated=enemy,defeatedKind=defeated.userData.kind;scene.remove(defeated);enemies=enemies.filter(m=>m!==defeated);
+  S.kills=(S.kills||0)+1;registerQuestKill(defeatedKind);
   dropLoot();S.lev+=25;addXP(35);toast('Победа! +25 LEV · +35 EXP');
   if(enemies.length){selectNearestEnemy()}else{enemy=null;$('target').style.display='none';toast('Групата е победена! Следва нова вълна.')}
   save(false);
@@ -162,7 +173,15 @@ function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').
 function closeModal(){$('modal').style.display='none'}
 $('modalClose').onclick=closeModal;
 $('class').onclick=()=>{let body=Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
-$('quest').onclick=()=>openModal('QUEST LOG',`<div class="entry"><b>First Hunt</b><p>Победи 3 Corrupted Beasts.</p><p>Статус: ${S.questClaimed?'Завършена':S.questAccepted?'Активна':'Не е приета'}</p><p>Прогрес: ${S.questKills||0}/3</p><p>Награда: 150 LEV и 100 EXP</p><button id="acceptQuest">ПРИЕМИ ЗАДАЧАТА</button><button id="claimQuest">ПОЛУЧИ НАГРАДА</button></div>`);
+function questStatus(q){let st=S.questState[q.id];if(st.claimed)return 'Наградата е получена';if(st.completed)return 'Завършена · чака награда';if(st.accepted)return 'Активна';return 'Налична'}
+function renderQuestLog(){
+ let cards=QUESTS.map(q=>{let st=S.questState[q.id],progress=Math.min(q.target,st.progress||0),pct=Math.round(progress/q.target*100);
+ let action=st.claimed?'':st.completed?`<button data-claimquest="${q.id}">ПОЛУЧИ НАГРАДА</button>`:st.accepted?`<button disabled>АКТИВНА ЗАДАЧА</button><button data-abandonquest="${q.id}">ОТКАЖИ СЕ</button>`:S.activeQuestId?'<button disabled>ПЪРВО ЗАВЪРШИ АКТИВНАТА</button>':`<button data-acceptquest="${q.id}">ПРИЕМИ ЗАДАЧАТА</button>`;
+ return `<div class="entry"><b>${q.name}</b><p>${q.desc}</p><p>Статус: ${questStatus(q)}</p><p>Прогрес: ${progress}/${q.target}</p><div class="bar" style="width:100%;height:8px"><div class="fill" style="width:${pct}%;background:#61b8d5"></div></div><p>Награда: ${q.rewardLev} LEV · ${q.rewardXP} EXP</p>${action}</div>`;
+ }).join('');
+ openModal('QUEST LOG · ИЗБЕРИ ЗАДАЧА',cards);
+}
+$('quest').onclick=renderQuestLog;
 $('inventory').onclick=()=>{
  let eq=S.equipment||{};
  let slots=['weapon','armor','accessory'].map(slot=>`<div class="entry"><b>${slot.toUpperCase()}</b>: ${eq[slot]||'Empty'}</div>`).join('');
@@ -173,8 +192,17 @@ $('character').onclick=()=>{let c=characterStats(),g=gearStats();openModal('CHAR
 $('shop').onclick=()=>openModal('MERCHANT',`<div class="entry">Health Potion · 40 LEV <button id="buyPotion">КУПИ</button></div><div class="entry">Iron Sword · 180 LEV <button id="buySword">КУПИ</button></div><div class="entry">Guard Armor · 160 LEV <button id="buyArmor">КУПИ</button></div>`);
 $('modalBody').addEventListener('click',e=>{
  if(e.target.dataset.pickclass){let n=e.target.dataset.pickclass;if(n!==active){roster[active]=S;let existed=!!roster[n];active=n;S=roster[n]?{...fresh(n),...roster[n]}:fresh(n);zone=S.zone||'city';buildWorld();updateHud();save(false);toast(existed?'Героят е зареден':'Нов герой: '+n)}closeModal()}
- if(e.target.id==='acceptQuest'){if(!S.questAccepted){S.questAccepted=true;S.questKills=0;save(false);toast('Задачата First Hunt е приета!')}else toast('Задачата вече е активна');closeModal()}
- if(e.target.id==='claimQuest'){if(S.questAccepted&&(S.questKills||0)>=3&&!S.questClaimed){S.questClaimed=true;S.lev+=150;addXP(100);updateHud();save(false);toast('Награда: 150 LEV · 100 EXP')}else toast('Приеми задачата и победи 3 противника');closeModal()}
+ if(e.target.dataset.acceptquest){let q=QUESTS.find(x=>x.id===e.target.dataset.acceptquest),st=S.questState[q.id];if(!S.activeQuestId&&!st.accepted&&!st.claimed){st.accepted=true;S.activeQuestId=q.id;if(q.id==='first_hunt'){S.questAccepted=true;S.questKills=st.progress}save(false);toast('Приета задача: '+q.name);renderQuestLog()}}
+ if(e.target.dataset.claimquest){let q=QUESTS.find(x=>x.id===e.target.dataset.claimquest),st=q&&S.questState[q.id];if(q&&st&&st.completed&&!st.claimed){st.claimed=true;st.accepted=false;if(S.activeQuestId===q.id)S.activeQuestId=null;S.lev+=q.rewardLev;addXP(q.rewardXP);if(q.id==='first_hunt')S.questClaimed=true;updateHud();save(false);toast('Награда: '+q.rewardLev+' LEV · '+q.rewardXP+' EXP');renderQuestLog()}}
+ if(e.target.dataset.abandonquest){
+  let q=QUESTS.find(x=>x.id===e.target.dataset.abandonquest);
+  if(q){openModal('ОТКАЗ ОТ ЗАДАЧА',`<p>Сигурен ли си, че искаш да се откажеш от <b>${q.name}</b>?</p><p>Текущият прогрес (${S.questState[q.id].progress||0}/${q.target}) ще бъде загубен.</p><button data-confirmabandon="${q.id}">ДА, ОТКАЖИ СЕ</button><button id="backToQuests">НАЗАД</button>`)}
+ }
+ if(e.target.id==='backToQuests')renderQuestLog();
+ if(e.target.dataset.confirmabandon){
+  let q=QUESTS.find(x=>x.id===e.target.dataset.confirmabandon),st=q&&S.questState[q.id];
+  if(q&&st&&st.accepted&&!st.claimed){st.accepted=false;st.progress=0;st.completed=false;if(S.activeQuestId===q.id)S.activeQuestId=null;if(q.id==='first_hunt'){S.questAccepted=false;S.questKills=0}save(false);toast('Отказа се от задачата: '+q.name);renderQuestLog()}
+ }
  if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
  if(e.target.dataset.equip){let n=e.target.dataset.equip,v=ITEM_DB[n]||{slot:n.toLowerCase().includes('armor')?'armor':'weapon'};S.equipment=S.equipment||{};S.equipment[v.slot]=n;save(false);updateHud();$('inventory').click();toast('Екипирано: '+n)}
  if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];if(!S.inventory.includes(item))S.inventory.push(item);S.equipment=S.equipment||{};S.equipment[e.target.id==='buySword'?'weapon':'armor']=item;updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
