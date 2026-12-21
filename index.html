@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — v4.9 Real GLB Characters</title>
+<title>CABAL: Reawakening — v5.1 Real GLB Warrior</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -72,7 +72,7 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 }
 
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="game"></div>
@@ -91,7 +91,7 @@ button:active{filter:brightness(1.35);transform:translateY(1px)}
 <div id="controls"><div id="stick"><div id="nub"></div></div><div id="actions"><button id="attack">ATTACK</button><button id="skill">SKILL</button><button id="battle">BATTLE</button><button id="potion">POTION</button></div></div>
 <script type="module">
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id),root=$('game');
 const classes={
  Warrior:{hp:125,mp:55,atk:13,def:5,skill:'Power Slash',color:0xb9c8d4},
@@ -178,35 +178,6 @@ function updateHud(){
  $('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE';
 }
 // v4.8: procedural micro-surface maps add material breakup until authored PBR assets are integrated.
-// v4.9: real rigged GLB player models. The uploaded CC0 base characters are loaded at runtime.
-const avatarLoader=new GLTFLoader();
-let avatarLoadToken=0;
-function loadRealAvatar(){
- const token=++avatarLoadToken;
- const file=S.gender==='female'?'assets/characters/woman-base-character-rigged.glb':'assets/characters/man-base-character-rigged.glb';
- avatarLoader.load(file,(gltf)=>{
-  if(token!==avatarLoadToken||!player)return;
-  const model=gltf.scene;
-  model.name='CABAL_Real_Human_'+S.gender;
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material=Array.isArray(o.material)?o.material.map(m=>{const c=m.clone();c.roughness=Math.max(.38,c.roughness??.65);c.envMapIntensity=1.0;return c}):o.material.clone();if(!Array.isArray(o.material)){o.material.roughness=Math.max(.38,o.material.roughness??.65);o.material.envMapIntensity=1.0;}}}});
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  const targetHeight=1.92;const scale=targetHeight/Math.max(.001,size.y);model.scale.setScalar(scale);
-  const scaledBounds=new THREE.Box3().setFromObject(model);model.position.y-=scaledBounds.min.y;
-  // Hide the former procedural body/rig, retaining the player root and its movement/collision logic.
-  for(const child of [...player.children]){child.visible=false;}
-  player.add(model);
-  const boneMap={};model.traverse(o=>{if(o.isBone)boneMap[o.name]=o;});
-  player.userData.bones={RightWrist:boneMap.RightHand,LeftWrist:boneMap.LeftHand,RightHand:boneMap.RightHand,LeftHand:boneMap.LeftHand,Head:boneMap.Head};
-  player.userData.limbRig=null;player.userData.skinnedMeshes=[];
-  const mixer=new THREE.AnimationMixer(model);
-  const clips=gltf.animations||[];
-  const walk=clips.find(c=>/walk/i.test(c.name))||clips[0];
-  const run=clips.find(c=>/run/i.test(c.name))||walk;
-  player.userData.avatarMixer=mixer;player.userData.avatarActions={walk:walk?mixer.clipAction(walk):null,run:run?mixer.clipAction(run):null};
-  applyGearVisuals();
-  toast('Реалистичният '+(S.gender==='female'?'женски':'мъжки')+' Warrior е зареден.');
- },undefined,(err)=>{console.error('GLB avatar load failed',err);toast('Неуспешно зареждане на 3D героя. Провери assets/characters.');});
-}
 function makeNoiseTexture(base=128,amplitude=18,size=256){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size);
@@ -515,10 +486,87 @@ function buildWorld(){
  player.userData.limbRig={arms,legs,body:spine};player.userData.combatAnim={type:'',until:0,hitUntil:0};
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
- loadRealAvatar();
  zone='city';S.zone='city';
  enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
+}
+
+
+// v5.1: load the supplied rigged human GLB and use its real skeleton/animations.
+let characterMixer=null, characterActions={}, characterModel=null, characterModelReady=false;
+async function loadRealWarriorModel(){
+ const file=S.gender==='female'?'woman-base-character-rigged.glb':'man-base-character-rigged.glb';
+ const url=`assets/characters/${file}`;
+ try{
+  const loader=new GLTFLoader();
+  const gltf=await loader.loadAsync(url);
+  if(!player || !gltf.scene) return;
+  const model=gltf.scene;
+  model.name='CABAL_Real_Warrior_'+(S.gender==='female'?'Female':'Male');
+  model.traverse(o=>{
+   if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+    if(o.material){o.material.side=THREE.FrontSide;o.material.needsUpdate=true;}
+   }
+  });
+  // Normalize source dimensions to the existing character scale and place feet on ground.
+  const bounds=new THREE.Box3().setFromObject(model);
+  const size=bounds.getSize(new THREE.Vector3());
+  const targetHeight=2.25;
+  const scale=targetHeight/Math.max(size.y,.001);
+  model.scale.setScalar(scale);
+  const scaledBounds=new THREE.Box3().setFromObject(model);
+  model.position.y-=scaledBounds.min.y;
+  // Keep existing weapon/gear props, but replace the old procedural skin and hair.
+  const oldBones=player.userData.bones||{};
+  const props=[];
+  player.traverse(o=>{if(o!==player && o.userData?.gearVisual) props.push(o)});
+  player.add(model);
+  player.updateMatrixWorld(true);
+  const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
+  // Reparent hand-held props to the imported skeleton, preserving their world transform.
+  for(const prop of props){
+   const oldParent=prop.parent;
+   const right=/right/i.test(oldParent?.name||'') || /Sword|Weapon|Bow|Staff/i.test(prop.name||'');
+   const target=bones[right?'RightHand':'LeftHand']||bones[right?'RightForeArm':'LeftForeArm'];
+   if(target){target.attach(prop);}
+  }
+  // Hide only the old skin/hair/weighted body meshes; retain existing gear meshes.
+  player.traverse(o=>{
+   if(o===player||o===model||o.userData?.gearVisual)return;
+   if(o.isMesh){
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    const isOldBody=mats.some(m=>m && (m.name==='Skin' || m.name==='Hair' || m.name==='Body'));
+    if(isOldBody || /Weighted_Torso|Weighted_Limbs_Head/.test(o.name||'')) o.visible=false;
+   }
+  });
+  characterModel=model;
+  characterModelReady=true;
+  if(gltf.animations?.length){
+   characterMixer=new THREE.AnimationMixer(model);
+   for(const clip of gltf.animations){
+    const action=characterMixer.clipAction(clip);
+    characterActions[clip.name.toLowerCase()]=action;
+   }
+   const idle=characterActions.idle;
+   const walk=characterActions.walk||characterActions.run;
+   if(idle){idle.play();}else if(walk){walk.play();}
+  }
+  toast('Real 3D Warrior loaded');
+ }catch(err){
+  console.error('Could not load GLB Warrior:',err);
+  toast('3D моделът не се зареди – използва се резервният герой');
+ }
+}
+function updateRealWarriorAnimation(moving,sprinting,dt){
+ if(!characterMixer)return;
+ const walk=characterActions.walk||characterActions.run;
+ const run=characterActions.run||walk;
+ const desired=sprinting?run:walk;
+ if(moving && desired && !desired.isRunning()) desired.reset().fadeIn(.18).play();
+ if(!moving){
+  for(const action of Object.values(characterActions)) if(action.isRunning()) action.fadeOut(.2);
+ }
+ characterMixer.update(dt);
 }
 
 function spawnOne(x,z,index=0){
@@ -741,13 +789,7 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
   player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
   // Head and eyes inherit the same world-facing rotation from the character root.
  }
- const avatarMixer=player.userData.avatarMixer,avatarActions=player.userData.avatarActions;
- if(avatarMixer){
-  const wanted=movingNow?(sprinting||keys.ShiftLeft||keys.ShiftRight?'run':'walk'):null;
-  const current=player.userData.currentAvatarAction;
-  if(wanted!==current){if(current&&avatarActions?.[current])avatarActions[current].fadeOut(.18);if(wanted&&avatarActions?.[wanted]){avatarActions[wanted].reset().fadeIn(.18).play();}player.userData.currentAvatarAction=wanted;}
-  avatarMixer.update(dt);
- }
+ updateRealWarriorAnimation(movingNow,!!(sprinting||keys.ShiftLeft||keys.ShiftRight),dt);
  const rig=player.userData.limbRig;
  if(rig){const gait=movingNow?Math.sin(animTime*(sprinting||keys.ShiftLeft||keys.ShiftRight?13:9))*.62:Math.sin(animTime*2.2)*.035;
   rig.legs.forEach(({pivot,side})=>{pivot.rotation.x=gait*side});
@@ -790,6 +832,6 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
 }else if(zone==='frontier'&&!enemies.length&&performance.now()-lastEnemyHit>3500){lastEnemyHit=performance.now();spawnWave(5);toast('Нова група чудовища се появи!')}
  renderer.render(scene,camera)}}
 addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-buildWorld();updateHud();$('loading').style.display='none';loop();
+buildWorld();loadRealWarriorModel();updateHud();$('loading').style.display='none';loop();
 </script>
 </body></html>
