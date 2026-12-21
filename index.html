@@ -150,7 +150,7 @@ if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.que
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
-let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,camDist=6,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
@@ -297,8 +297,12 @@ function buildWorld(){
  // v3.5: torso is a real weighted SkinnedMesh, deforming across the hips/spine/chest joints.
  // Neck and head skin are included in the weighted limb/head SkinnedMesh below.
  const hairMat=mat(female?0x382536:0x252b35,.88);
- boneMesh(headBone,new THREE.SphereGeometry(female?.235:.23,20,14),hairMat,[0,.245,-.015],[1,.62,1.04]);
- if(female)boneMesh(headBone,new THREE.CapsuleGeometry(.065,.34,5,8),hairMat,[0,-.04,-.19],[1,1,1]);
+ // Human-like skull and face: skin is the base surface; hair is a separate cap/locks.
+ boneMesh(headBone,new THREE.SphereGeometry(female?.222:.228,24,18),skin,[0,.245,-.015],[.91,1.12,.94]);
+ const hairCap=boneMesh(headBone,new THREE.SphereGeometry(.235,20,14),hairMat,[0,.285,-.045],[1.01,.72,1.02]);
+ hairCap.rotation.x=-.12;
+ if(female){boneMesh(headBone,new THREE.CapsuleGeometry(.055,.30,5,8),hairMat,[-.19,.03,-.04],[.9,1.12,1]);boneMesh(headBone,new THREE.CapsuleGeometry(.055,.30,5,8),hairMat,[.19,.03,-.04],[.9,1.12,1]);}
+ else {boneMesh(headBone,new THREE.CapsuleGeometry(.045,.19,4,8),hairMat,[0,.43,.015],[1,.75,1]);}
  // v3.8: layered eyes with forward-facing irises/pupils. They are children of
  // Head, so they rotate with the skull and always look along the character's facing axis.
  const scleraMat=new THREE.MeshStandardMaterial({color:0xe8e4dc,roughness:.32});
@@ -321,8 +325,9 @@ function buildWorld(){
   boneMesh(headBone,earGeo,faceMat,[side*.213,.105,.005],[.48,1.15,.72]);
   boneMesh(headBone,new THREE.SphereGeometry(.018,8,6),lipMat,[side*.214,.105,.025],[.5,1,.6]);
  }
- boneMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceMat,[0,.085,.205],[.72,.72,1.1]);
- boneMesh(headBone,new THREE.CapsuleGeometry(.018,.095,4,8),lipMat,[0,.015,.186],[1,.42,.7]);
+ boneMesh(headBone,new THREE.SphereGeometry(.034,12,10),faceMat,[0,.085,.205],[.72,.95,1.35]);
+ boneMesh(headBone,new THREE.CapsuleGeometry(.018,.095,4,8),lipMat,[0,.005,.191],[1,.42,.7]);
+ boneMesh(headBone,new THREE.CapsuleGeometry(.009,.055,4,8),faceMat,[0,.065,.222],[1,1.35,.8]);
  if(!female){
   // Short beard/stubble accent for a more mature warrior silhouette.
   boneMesh(headBone,new THREE.SphereGeometry(.115,14,10),mat(0x343039,.95),[0,-.015,.075],[.9,.48,.85]);
@@ -343,12 +348,38 @@ function buildWorld(){
   boneMesh(shoulder,new THREE.SphereGeometry(.19,14,10),armorMat,[side*.015,-.015,0],[1.12,.62,1.18]);
   boneMesh(shoulder,new THREE.SphereGeometry(.195,12,8),trimMat,[side*.015,.015,.012],[1.13,.12,1.2]);
   arms.push({pivot:shoulder,side,elbow,wrist});bones.push(shoulder,elbow,wrist);
+  // v4.4: human-readable hands with a palm, four fingers and an opposable thumb.
+  // All pieces are children of the wrist bone, so they follow weapon grips and combat poses.
+  const handMat=skin;
+  boneMesh(wrist,new THREE.BoxGeometry(.145,.19,.105),handMat,[0,-.085,.012],[1,1,.9]);
+  const fingerLengths=[.105,.125,.115,.09];
+  for(let fi=0;fi<4;fi++){
+    const fx=(fi-1.5)*.034, len=fingerLengths[fi];
+    const finger=boneMesh(wrist,new THREE.CapsuleGeometry(.018,len*.43,4,7),handMat,[fx,-.205-len*.22,.02],[1,1,1]);
+    finger.rotation.z=(fi-1.5)*-.055;
+    boneMesh(wrist,new THREE.SphereGeometry(.018,8,6),handMat,[fx,-.205-len*.43,.02],[1,.92,1]);
+  }
+  const thumb=boneMesh(wrist,new THREE.CapsuleGeometry(.022,.105,4,7),handMat,[side*.092,-.13,.035],[1,1,1]);
+  thumb.rotation.z=side<0?-.72:.72;
+  // Small wrist cuff and forearm bracer add a more complete human/armour silhouette.
+  boneMesh(wrist,new THREE.TorusGeometry(.071,.018,7,14),mat(0xb9a16e,.32,.7),[0,-.012,0]);
+  boneMesh(elbow,new THREE.CapsuleGeometry(.112,.25,5,10),armorMat,[0,-.16,0],[1,.95,1]);
   const thigh=new THREE.Bone();thigh.name=side<0?'LeftThigh':'RightThigh';thigh.position.set(side*.17,-.05,0);pelvis.add(thigh);
   const knee=new THREE.Bone();knee.name=side<0?'LeftKnee':'RightKnee';knee.position.y=-.34;thigh.add(knee);
   const ankle=new THREE.Bone();ankle.name=side<0?'LeftAnkle':'RightAnkle';ankle.position.y=-.32;knee.add(ankle);
   // Leg skin geometry is generated as a weighted SkinnedMesh after skeleton creation.
   legs.push({pivot:thigh,side,knee,ankle});bones.push(thigh,knee,ankle);
  }
+ // v4.4: layered chest armour and waist belt are attached to their owning bones.
+ // These details remain aligned during torso twist and hip movement.
+ const chestArmorMat=mat(0x53677b,.28,.82), chestTrimMat=mat(0xc4a66e,.3,.72);
+ const chestPlate=boneMesh(chestBone,new THREE.SphereGeometry(.31,20,14),chestArmorMat,[0,-.005,.045],[1.12,1.12,.55]);
+ chestPlate.name='Warrior_Chest_Plate';
+ for(const side of [-1,1]){
+   const trim=boneMesh(chestBone,new THREE.CapsuleGeometry(.025,.38,4,8),chestTrimMat,[side*.245,-.015,.19],[1,.9,1]);
+   trim.rotation.z=side*.16;
+ }
+ boneMesh(pelvis,new THREE.TorusGeometry(.245,.035,8,20),chestTrimMat,[0,-.015,.015],[1,.72,1]);
  const skeleton=new THREE.Skeleton(bones);skeleton.calculateInverses();
  // Build a continuous torso surface and assign blended vertex weights to Hips, Spine and Chest.
  const torsoGeo=new THREE.CapsuleGeometry(female?.285:.32,female?.72:.82,12,24);
@@ -410,7 +441,7 @@ function buildWorld(){
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
  zone='city';S.zone='city';
- enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;
+ enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
 }
 
@@ -449,6 +480,21 @@ function addXP(amount){
  while(S.xp>=S.level*100){S.xp-=S.level*100;S.level++;S.hp=maxHP();S.mp=classes[active].mp;S.sp=100;toast('LEVEL UP! Ниво '+S.level+' · HP/MP/SP възстановени')}
 }
 function registerQuestKill(kind){if(!S.activeQuestId)return;let q=QUESTS.find(x=>x.id===S.activeQuestId);if(!q)return;let st=S.questState[q.id];if(!st||st.completed||st.claimed)return;if(q.kind==='any'||q.kind===kind){st.progress=Math.min(q.target,(st.progress||0)+1);if(st.progress>=q.target){st.completed=true;toast('Задачата е завършена: '+q.name)}}if(q.id==='first_hunt')S.questKills=st.progress}
+function launchClassProjectile(target,skill=false){
+ if(!player||!target)return;
+ const ranged=['Wizard','Force Archer','Force Blader'].includes(active);
+ if(!ranged)return;
+ const colors={'Wizard':0x63caff,'Force Archer':0x8ce8ff,'Force Blader':0xb16cff};
+ const color=colors[active]||0x75dfff;
+ const material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.35,metalness:.18,roughness:.22});
+ const geo=active==='Force Archer'?new THREE.ConeGeometry(.075,.48,8):new THREE.SphereGeometry(skill?.17:.115,12,10);
+ const shot=new THREE.Mesh(geo,material);shot.castShadow=true;
+ const start=player.position.clone().add(new THREE.Vector3(0,1.35,.0));
+ const end=target.position.clone().add(new THREE.Vector3(0,.95,0));
+ shot.position.copy(start);shot.lookAt(end);shot.userData={start,end,elapsed:0,duration:Math.max(.16,start.distanceTo(end)/13),spin:active==='Force Blader'?8:0};
+ scene.add(shot);projectiles.push(shot);
+ const glow=new THREE.PointLight(color,1.1,3);shot.add(glow);
+}
 function attack(skill=false){
  if(zone!=='frontier'){toast('Отиди в Corrupted Frontier.');return}
  if(!enemies.length){spawnWave(5);toast('Нова група чудовища!');return}
@@ -458,6 +504,7 @@ function attack(skill=false){
  let now=performance.now();if(now-lastAttack<(skill?900:380))return;lastAttack=now;
  if(skill&&S.mp<15){toast('Недостатъчно MP');return}
  if(player&&player.userData.combatAnim){player.userData.combatAnim.type=skill?'skill':'attack';player.userData.combatAnim.until=now+(skill?720:460)}
+ if(ranged)launchClassProjectile(enemy,skill);
  let dmg=(skill?48:26)+characterStats().atk+(S.battle?8:0);
  if(skill)S.mp-=15;
  enemy.userData.hp-=dmg;enemyHP=enemy.userData.hp;enemy.userData.hitUntil=now+240;enemy.userData.hitScale=1.22;S.sp=Math.min(100,(S.sp||0)+(skill?10:6));
@@ -479,12 +526,15 @@ $('attack').onclick=()=>attack(false);$('skill').onclick=()=>attack(true);$('bat
 };$('potion').onclick=()=>{if((S.potions??3)>0&&S.hp<classes[active].hp){S.potions--;S.hp=Math.min(classes[active].hp,S.hp+45);updateHud();save();toast('HP възстановено')}else toast('Няма нужда от отвара')};
 $('world').onclick=()=>{
  if(zone==='city'){player.position.set(0,0,-34);zone='frontier';if(!enemies.length)spawnWave(5);toast('Пътуване до Corrupted Frontier')}
- else{player.position.set(0,0,5);zone='city';enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Връщане в The Last Sanctuary')}
+ else{player.position.set(0,0,5);zone='city';enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Връщане в The Last Sanctuary')}
  S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';save(false)
 };
-function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block'}
-function closeModal(){$('modal').style.display='none'}
-$('modalClose').onclick=closeModal;
+function openModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').style.display='block';$('modalClose').style.display=S.pendingDeath?'none':'';$('modal').dataset.locked=S.pendingDeath?'true':'false'}
+function closeModal(){if(S.pendingDeath)return false;$('modal').style.display='none';return true}
+$('modalClose').onclick=()=>{if(!S.pendingDeath)closeModal()};
+// A death decision is mandatory: prevent Escape/backdrop or other close attempts.
+document.addEventListener('keydown',e=>{if(S.pendingDeath&&(e.key==='Escape'||e.key==='Backspace')){e.preventDefault();e.stopPropagation()}},true);
+$('modal').addEventListener('click',e=>{if(S.pendingDeath&&e.target===$('modal')){e.preventDefault();e.stopPropagation()}});
 $('class').onclick=()=>{let body=`<div class="entry"><b>ВЪНШЕН ВИД</b><p>Избери мъжки или женски персонаж. Настройката се запазва за всеки клас.</p><button data-gender="male">${S.gender==='male'?'✓ ':''}МЪЖКИ</button><button data-gender="female">${S.gender==='female'?'✓ ':''}ЖЕНСКИ</button></div>`+Object.keys(classes).map(n=>`<div class="entry"><b>${n}</b> · ${roster[n]?'Запазен герой · Lv.'+roster[n].level:'Нов герой'}<br><button data-pickclass="${n}">${n===active?'ИЗБРАН':roster[n]?'ПРОДЪЛЖИ':'СЪЗДАЙ'}</button></div>`).join('');openModal('ИЗБОР НА ГЕРОЙ',body)};
 function questStatus(q){let st=S.questState[q.id];if(st.claimed)return 'Наградата е получена';if(st.completed)return 'Завършена · чака награда';if(st.accepted)return 'Активна';return 'Налична'}
 function renderQuestLog(){
@@ -627,11 +677,12 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  if(nextZone!==zone){
   zone=nextZone;S.zone=zone;$('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
   if(zone==='frontier'){spawnWave(5);toast('Навлезе в Corrupted Frontier')}
-  else{enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Пристигна в The Last Sanctuary')}
+  else{enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;$('target').style.display='none';toast('Пристигна в The Last Sanctuary')}
   save(false);
  }
  // Brief enemy hit reaction and readable death fall; defeated enemies cannot attack.
  const frameNow=performance.now();
+ for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
  for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
  let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
