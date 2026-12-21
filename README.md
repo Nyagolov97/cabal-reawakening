@@ -1,7 +1,7 @@
-CABAL: Reawakening v3.6 – Warrior Full Body Skinning
+# CABAL: Reawakening v3.8 – Eye Direction
 
-This update extends the existing Three.js Skeleton with a second SkinnedMesh containing the neck, head, arms and legs. Vertices are weighted to their owning bones and share the same Skeleton as the torso. Existing gameplay, controls, UI, and classic fallback are retained.
+- Replaced flat dark eye dots with layered sclera, iris, pupil and highlight meshes.
+- Eye meshes are parented to the Head bone, so they rotate with the head and character facing direction.
+- Retains the v3.7 movement/facing fix and existing game systems.
 
-Install: upload the contents of this folder to the root of the GitHub Pages repository and replace the previous files.
-
-Validation: JavaScript syntax checked with Node. This is a procedural prototype, not a professionally authored GLB character; armor and facial/hair details remain separate meshes. Test on target Android/PC browsers before release.
+Upload all files in this folder to the repository root and replace the previous files.

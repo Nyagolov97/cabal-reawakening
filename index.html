@@ -267,8 +267,18 @@ function buildWorld(){
  const hairMat=mat(female?0x382536:0x252b35,.88);
  boneMesh(headBone,new THREE.SphereGeometry(female?.235:.23,20,14),hairMat,[0,.245,-.015],[1,.62,1.04]);
  if(female)boneMesh(headBone,new THREE.CapsuleGeometry(.065,.34,5,8),hairMat,[0,-.04,-.19],[1,1,1]);
- const eyeMat=new THREE.MeshStandardMaterial({color:0x18202b,roughness:.4});
- for(const side of [-1,1])boneMesh(headBone,new THREE.SphereGeometry(.022,8,8),eyeMat,[side*.078,.135,.194]);
+ // v3.8: layered eyes with forward-facing irises/pupils. They are children of
+ // Head, so they rotate with the skull and always look along the character's facing axis.
+ const scleraMat=new THREE.MeshStandardMaterial({color:0xe8e4dc,roughness:.32});
+ const irisMat=new THREE.MeshStandardMaterial({color:0x54717b,roughness:.28});
+ const pupilMat=new THREE.MeshStandardMaterial({color:0x101820,roughness:.2});
+ const eyeHighlightMat=new THREE.MeshBasicMaterial({color:0xffffff});
+ for(const side of [-1,1]){
+  boneMesh(headBone,new THREE.SphereGeometry(.032,12,10),scleraMat,[side*.078,.135,.188],[1,.72,.52]);
+  boneMesh(headBone,new THREE.SphereGeometry(.017,10,8),irisMat,[side*.078,.135,.204],[1,1,.55]);
+  boneMesh(headBone,new THREE.SphereGeometry(.009,8,8),pupilMat,[side*.078,.135,.212],[1,1,.5]);
+  boneMesh(headBone,new THREE.SphereGeometry(.0035,6,6),eyeHighlightMat,[side*.071,.142,.215]);
+ }
  const bones=[rigRoot,pelvis,spine,chestBone,neckBone,headBone],arms=[],legs=[];
  for(const side of [-1,1]){
   const shoulder=new THREE.Bone();shoulder.name=side<0?'LeftShoulder':'RightShoulder';shoulder.position.set(side*(female?.36:.43),.34,0);chestBone.add(shoulder);
@@ -541,7 +551,11 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
   let speed=(S.battle?5.2:3.6)*(sprinting||keys.ShiftLeft||keys.ShiftRight?1.55:1);
   let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(-forward.z,0,forward.x);
   player.position.addScaledVector(right,mx*speed*dt);player.position.addScaledVector(forward,my*speed*dt);
-  player.rotation.y=Math.atan2(right.x*mx-forward.x*my,right.z*mx-forward.z*my);
+  const moveDir=new THREE.Vector3().addScaledVector(right,mx).addScaledVector(forward,my);
+  // Face the actual movement vector. The previous expression inverted the Z-facing direction,
+  // making the character walk forward while looking backward.
+  player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+  // Head and eyes inherit the same world-facing rotation from the character root.
  }
  const rig=player.userData.limbRig;
  if(rig){const gait=movingNow?Math.sin(animTime*(sprinting||keys.ShiftLeft||keys.ShiftRight?13:9))*.62:Math.sin(animTime*2.2)*.035;
