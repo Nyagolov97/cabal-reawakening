@@ -27,3 +27,16 @@
 - Fixes the previous overlap: all procedural body/face meshes are hidden after the GLB character loads.
 - Keeps equipment meshes visible and reattaches top-level gear props to the imported left/right hand bones.
 - This addresses the capsule-like procedural body remaining visible over the real character.
+
+
+## v5.3 – GLB character lifecycle and duplicate-body fix
+- Hides all old procedural body children while preserving only explicit gear roots.
+- Stops the imported walk/run clips from auto-playing while the character is idle.
+- Reloads the correct male/female GLB after every character/class rebuild.
+- Stops the previous mixer and uses a load token to prevent stale asynchronous GLB loads from attaching to a newly rebuilt player.
+
+
+## v5.4 – character scale and camera framing
+- Normalizes both male and female imported characters to 1.85 world units tall.
+- Lowers the third-person camera offset and look-at point to frame the shorter character correctly.
+- Keeps the imported character grounded at floor level.

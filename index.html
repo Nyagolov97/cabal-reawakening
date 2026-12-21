@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — v5.2 Real GLB Warrior Fix</title>
+<title>CABAL: Reawakening — v5.4 GLB Character Scale Fix</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -257,6 +257,10 @@ function applyGearVisuals(){
 }
 
 function buildWorld(){
+ // Stop and detach the previous imported character before rebuilding the scene.
+ if(characterMixer){characterMixer.stopAllAction();characterMixer=null;}
+ characterActions={};characterModel=null;characterModelReady=false;
+
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
  camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
@@ -486,6 +490,7 @@ function buildWorld(){
  player.userData.limbRig={arms,legs,body:spine};player.userData.combatAnim={type:'',until:0,hitUntil:0};
  scene.add(player);applyGearVisuals();
  player.position.set(0,0,5);
+ loadRealWarriorModel();
  zone='city';S.zone='city';
  enemies.forEach(m=>scene.remove(m));dyingEnemies.forEach(m=>scene.remove(m));projectiles.forEach(m=>scene.remove(m));projectiles=[];dyingEnemies=[];enemies=[];enemy=null;
  $('target').style.display='none';$('zone').textContent='THE LAST SANCTUARY';
@@ -493,14 +498,16 @@ function buildWorld(){
 
 
 // v5.1: load the supplied rigged human GLB and use its real skeleton/animations.
-let characterMixer=null, characterActions={}, characterModel=null, characterModelReady=false;
+let characterMixer=null, characterActions={}, characterModel=null, characterModelReady=false, characterLoadToken=0;
 async function loadRealWarriorModel(){
+ const myToken=++characterLoadToken;
+ const targetPlayer=player;
  const file=S.gender==='female'?'woman-base-character-rigged.glb':'man-base-character-rigged.glb';
  const url=`assets/characters/${file}`;
  try{
   const loader=new GLTFLoader();
   const gltf=await loader.loadAsync(url);
-  if(!player || !gltf.scene) return;
+  if(!targetPlayer || targetPlayer!==player || myToken!==characterLoadToken || !gltf.scene) return;
   const model=gltf.scene;
   model.name='CABAL_Real_Warrior_'+(S.gender==='female'?'Female':'Male');
   model.traverse(o=>{
@@ -511,30 +518,26 @@ async function loadRealWarriorModel(){
   // Normalize source dimensions to the existing character scale and place feet on ground.
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
-  const targetHeight=2.25;
+  const targetHeight=1.85;
   const scale=targetHeight/Math.max(size.y,.001);
   model.scale.setScalar(scale);
   const scaledBounds=new THREE.Box3().setFromObject(model);
   model.position.y-=scaledBounds.min.y;
-  // v5.2: hide all old procedural body meshes; retain only gear props.
-  // Capture top-level gear roots before adding the imported model.
-  const props=[];
-  player.traverse(o=>{
-   if(o!==player && o.userData?.gearVisual && !o.parent?.userData?.gearVisual) props.push(o);
-  });
-  // Hide old body/face meshes, otherwise they overlap the imported human and
-  // produce the oversized green capsule-like appearance seen in the previous build.
-  player.traverse(o=>{
-   if(o!==player && o.isMesh && !o.userData?.gearVisual) o.visible=false;
-  });
-  player.add(model);
-  player.updateMatrixWorld(true);
+  // v5.3: hide every old procedural player child except explicit gear roots.
+  // This prevents the previous procedural body from remaining visible beside/inside the GLB.
+  const gearRoots=[];
+  for(const child of [...targetPlayer.children]){
+   if(child.userData?.gearVisual) gearRoots.push(child);
+   else child.visible=false;
+  }
+  targetPlayer.add(model);
+  targetPlayer.updateMatrixWorld(true);
   const bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o});
-  // Reattach held equipment to the actual imported hand bones.
-  for(const prop of props){
-   const label=(prop.name||'')+' '+(prop.parent?.name||'');
-   const isLeft=/left|shield|bow/i.test(label);
-   const target=bones[isLeft?'LeftHand':'RightHand']||bones[isLeft?'LeftForeArm':'RightForeArm'];
+  // Attach weapon/gear roots to the imported skeleton without changing their world pose.
+  for(const prop of gearRoots){
+   const label=(prop.name||'')+' '+(prop.userData?.gearSlot||'');
+   const left=/shield|bow|left/i.test(label);
+   const target=bones[left?'LeftHand':'RightHand']||bones[left?'LeftForeArm':'RightForeArm'];
    if(target) target.attach(prop);
   }
   characterModel=model;
@@ -545,9 +548,9 @@ async function loadRealWarriorModel(){
     const action=characterMixer.clipAction(clip);
     characterActions[clip.name.toLowerCase()]=action;
    }
+   // Do not start walk/run on load. The model stays still until the player moves.
    const idle=characterActions.idle;
-   const walk=characterActions.walk||characterActions.run;
-   if(idle){idle.play();}else if(walk){walk.play();}
+   if(idle) idle.reset().play();
   }
   toast('Real 3D Warrior loaded');
  }catch(err){
@@ -560,9 +563,14 @@ function updateRealWarriorAnimation(moving,sprinting,dt){
  const walk=characterActions.walk||characterActions.run;
  const run=characterActions.run||walk;
  const desired=sprinting?run:walk;
- if(moving && desired && !desired.isRunning()) desired.reset().fadeIn(.18).play();
- if(!moving){
-  for(const action of Object.values(characterActions)) if(action.isRunning()) action.fadeOut(.2);
+ if(moving && desired){
+  for(const action of Object.values(characterActions)){
+   if(action!==desired && action.isRunning()) action.fadeOut(.16);
+  }
+  if(!desired.isRunning()) desired.reset().fadeIn(.16).play();
+  else desired.setEffectiveWeight(1);
+ }else{
+  for(const action of Object.values(characterActions)) if(action.isRunning()) action.fadeOut(.16);
  }
  characterMixer.update(dt);
 }
@@ -809,7 +817,7 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
  for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
- let offset=new THREE.Vector3(Math.sin(yaw)*camDist,3.2,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.25,player.position.z);
+ let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.75,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.02,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;mob.position.y=Math.sin(mob.userData.phase)*.055;mob.rotation.y=Math.sin(mob.userData.phase*.45)*.08;let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z)}
@@ -830,6 +838,6 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
 }else if(zone==='frontier'&&!enemies.length&&performance.now()-lastEnemyHit>3500){lastEnemyHit=performance.now();spawnWave(5);toast('Нова група чудовища се появи!')}
  renderer.render(scene,camera)}}
 addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-buildWorld();loadRealWarriorModel();updateHud();$('loading').style.display='none';loop();
+buildWorld();updateHud();$('loading').style.display='none';loop();
 </script>
 </body></html>
