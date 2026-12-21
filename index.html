@@ -22,6 +22,43 @@ button{border:1px solid #8397a7;background:#1a3041ed;color:white;border-radius:9
 #hint{position:absolute;bottom:164px;left:12px;font-size:10px;color:#d4e0e8;background:#101923aa;padding:5px 8px;border-radius:7px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#08121b;color:#f5f0e7;text-align:center;padding:24px;z-index:5}
 #loading small{color:#aab9c5}
+
+/* v2.5 — modern dark-fantasy interface */
+:root{--ui-bg:rgba(8,15,27,.82);--ui-panel:rgba(13,25,42,.88);--ui-line:rgba(151,190,218,.24);--ui-cyan:#69d9f4;--ui-gold:#d7b878;--ui-text:#e8f0f7}
+html,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ui-text);background:#07101d}
+#hud{top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;align-items:flex-start}
+.panel{background:linear-gradient(145deg,rgba(13,29,48,.94),rgba(6,14,26,.88));border:1px solid var(--ui-line);border-radius:5px 14px 5px 14px;padding:10px 12px;box-shadow:0 8px 26px #0007,inset 0 1px #ffffff12;backdrop-filter:blur(14px);font-size:11px;letter-spacing:.055em;text-shadow:0 1px 2px #000}
+#hud .panel:first-child{min-width:156px}
+#hud .panel:last-child{min-width:112px;border-right:2px solid var(--ui-gold)}
+#hero{display:block;color:#f4d99b;font-size:12px;letter-spacing:.12em;margin-bottom:5px}
+.bar{height:5px;width:132px;background:#1a2b3c;border-radius:1px;margin:4px 0 7px;border:1px solid #ffffff0d}
+.fill{background:linear-gradient(90deg,#8e2638,#f16a74);box-shadow:0 0 9px #e34e5b88}
+.mp{background:linear-gradient(90deg,#1765a6,#58c7f3);box-shadow:0 0 9px #38a8ef77}
+.sp{background:linear-gradient(90deg,#a66a1e,#f5d16d);box-shadow:0 0 9px #e9b64d77}
+#top{top:calc(env(safe-area-inset-top,0px) + 126px);right:10px;max-width:72%;gap:6px}
+button{color:#eaf5fb;background:linear-gradient(180deg,rgba(30,53,75,.96),rgba(11,25,42,.96));border:1px solid rgba(139,190,220,.35);border-radius:4px 10px 4px 10px;padding:9px 11px;font-size:10px;font-weight:800;letter-spacing:.09em;text-shadow:0 1px 2px #000;box-shadow:0 3px 12px #0005,inset 0 1px #ffffff14;transition:filter .15s,transform .15s}
+button:active{filter:brightness(1.35);transform:translateY(1px)}
+#actions{right:12px;bottom:14px;grid-template-columns:repeat(2,76px);gap:8px}
+#actions button{height:52px;background:linear-gradient(145deg,rgba(20,47,70,.97),rgba(7,18,32,.97));border-color:#69b8d866;color:#d9f5ff;box-shadow:0 4px 18px #0008,inset 0 0 14px #2b9ec41c}
+#actions #attack{border-color:#d67b72aa;color:#ffe1dc}
+#actions #battle{border-color:#d8b66caa;color:#ffe7b0}
+#stick{width:112px;height:112px;left:16px;bottom:14px;background:radial-gradient(circle,rgba(44,76,101,.52),rgba(8,20,35,.84));border:1px solid #9cc7dc77;box-shadow:0 5px 20px #0008,inset 0 0 24px #4ba9d322}
+#nub{left:33px;top:33px;width:44px;height:44px;background:radial-gradient(circle at 35% 30%,#e8f7ff,#6f9bb2);border:1px solid #d5f1ff;box-shadow:0 2px 12px #0009}
+#hint{bottom:160px;left:12px;color:#c5d8e6;background:rgba(7,17,30,.76);border:1px solid #8eb6ce33;border-radius:3px 8px 3px 8px;padding:6px 9px;letter-spacing:.025em}
+#target{top:calc(env(safe-area-inset-top,0px) + 78px);background:rgba(8,18,31,.88);border:1px solid #d47c6d66;border-radius:4px 10px 4px 10px;box-shadow:0 5px 20px #0007}
+#target b{color:#ffd4c8;letter-spacing:.08em;font-size:11px}
+#modal{inset:12% 5% 16%!important;background:linear-gradient(150deg,rgba(13,29,48,.98),rgba(5,13,25,.98))!important;border:1px solid #8fb8d44d!important;border-radius:5px 16px 5px 16px!important;box-shadow:0 18px 60px #000b,inset 0 1px #ffffff12}
+#modalTitle{color:#f0d49a;letter-spacing:.14em;font-size:13px}
+#modalBody .stat{background:linear-gradient(135deg,#1c344b,#101f31);border:1px solid #8fb8d422;border-radius:4px 10px 4px 10px}
+#modalBody .entry{border-bottom:1px solid #8fb8d426;padding:12px 4px}
+#modalBody button{margin:5px 4px 5px 0}
+.worn-tag{background:#163d3b;color:#9cf2d8;border:1px solid #56c9a455;border-radius:3px 8px 3px 8px}
+#toast{background:linear-gradient(135deg,#122b40f5,#081525f5);border:1px solid #83cde288;border-radius:4px 12px 4px 12px;box-shadow:0 8px 30px #0009;color:#e8faff;letter-spacing:.04em}
+#loading{background:radial-gradient(ellipse at 50% 40%,#1b3850 0%,#0b192a 48%,#050b14 100%);color:#e9f4fa}
+#loading h2{font-size:clamp(23px,6vw,34px);letter-spacing:.22em;color:#e6d1a2;text-shadow:0 0 24px #66c7ed55}
+#loading small{color:#9db7c9}
+@media(max-width:420px){#top{max-width:78%;top:calc(env(safe-area-inset-top,0px) + 124px)}#top button{font-size:8px;padding:7px 8px}#hud .panel{padding:8px 9px}.bar{width:116px}#actions{grid-template-columns:repeat(2,70px)}}
+
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -52,15 +89,15 @@ const classes={
  'Force Blader':{hp:105,mp:80,atk:16,def:3,skill:'Hex Strike',color:0xd59adf}
 };
 const ITEM_DB={
- 'Rusty Sword':{slot:'weapon',atk:2,def:0,rarity:'Common'},
- 'Apprentice Armor':{slot:'armor',atk:0,def:2,rarity:'Common'},
- 'Traveler Amulet':{slot:'accessory',atk:1,def:1,rarity:'Common'},
- 'Iron Sword':{slot:'weapon',atk:8,def:0,rarity:'Uncommon'},
- 'Guard Armor':{slot:'armor',atk:0,def:6,rarity:'Uncommon'},
- 'Forest Fang':{slot:'weapon',atk:12,def:0,rarity:'Rare'},
- 'Beast Hide Armor':{slot:'armor',atk:0,def:10,rarity:'Rare'},
- 'Corrupted Talisman':{slot:'accessory',atk:5,def:4,rarity:'Rare'},
- 'Ancient Blade':{slot:'weapon',atk:19,def:0,rarity:'Epic'}
+ 'Rusty Sword':{slot:'weapon',atk:2,def:0,rarity:'Common',price:35},
+ 'Apprentice Armor':{slot:'armor',atk:0,def:2,rarity:'Common',price:40},
+ 'Traveler Amulet':{slot:'accessory',atk:1,def:1,rarity:'Common',price:45},
+ 'Iron Sword':{slot:'weapon',atk:8,def:0,rarity:'Uncommon',price:180},
+ 'Guard Armor':{slot:'armor',atk:0,def:6,rarity:'Uncommon',price:160},
+ 'Forest Fang':{slot:'weapon',atk:12,def:0,rarity:'Rare',price:260},
+ 'Beast Hide Armor':{slot:'armor',atk:0,def:10,rarity:'Rare',price:240},
+ 'Corrupted Talisman':{slot:'accessory',atk:5,def:4,rarity:'Rare',price:220},
+ 'Ancient Blade':{slot:'weapon',atk:19,def:0,rarity:'Epic',price:500}
 };
 const QUESTS=[
  {id:'first_hunt',name:'First Hunt',desc:'Победи 3 Corrupted Beasts.',target:3,kind:'Corrupted Beast',rewardLev:150,rewardXP:100},
@@ -74,6 +111,20 @@ try{active=localStorage.getItem('cabal-active-v11')||'Warrior'}catch(e){}
 S=roster[active]||fresh(active);
 S={...fresh(active),...S};
 S.inventory=Array.isArray(S.inventory)?S.inventory:['Rusty Sword','Apprentice Armor'];
+// Migrate legacy string entries to unique item instances, so duplicate copies are tracked separately.
+S.inventory=S.inventory.map((it,i)=>typeof it==='string'?{id:'item-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,7),name:it}:it);
+S.equippedIds=S.equippedIds||{};
+for(const slot of ['weapon','armor','accessory']){
+ const equippedName=S.equipment?.[slot];
+ if(equippedName&&!S.equippedIds[slot]){
+  const found=S.inventory.find(it=>it.name===equippedName);
+  if(found)S.equippedIds[slot]=found.id;
+ }
+}
+function itemName(it){return typeof it==='string'?it:it?.name||'Unknown Item'}
+function makeItem(name){return {id:'item-'+Date.now()+'-'+Math.random().toString(36).slice(2,10),name}}
+function itemSellPrice(name){return Math.max(1,Math.floor((ITEM_DB[name]?.price||20)*0.5))}
+
 S.equipment={weapon:'Rusty Sword',armor:'Apprentice Armor',accessory:'Traveler Amulet',...(S.equipment||{})};
 S.questAccepted=!!S.questAccepted;S.questClaimed=!!S.questClaimed;S.kills=S.kills||0;S.potions=S.potions??3;S.sp=Math.max(0,Math.min(100,S.sp??0));
 S.questState=S.questState||{};
@@ -91,7 +142,7 @@ function itemLabel(n){let v=ITEM_DB[n]||{};return `<span class="${rarityClass(v.
 function dropLoot(){
  const pool=['Iron Sword','Guard Armor','Forest Fang','Beast Hide Armor','Corrupted Talisman','Ancient Blade'];
  const item=pool[Math.floor(Math.random()*pool.length)];
- S.inventory=S.inventory||[];S.inventory.push(item);
+ S.inventory=S.inventory||[];S.inventory.push(makeItem(item));
  let v=ITEM_DB[item];toast('LOOT: '+item+' · '+v.rarity);
 }
 function updateHud(){let c=classes[active];$('hero').textContent=active.toUpperCase()+' · Lv.'+S.level;$('hp').textContent=Math.ceil(S.hp)+'/'+c.hp;$('mp').textContent=Math.ceil(S.mp)+'/'+c.mp;$('sp').textContent=Math.floor(S.sp||0)+'/100';$('hpbar').style.width=Math.max(0,S.hp/c.hp*100)+'%';$('mpbar').style.width=Math.max(0,S.mp/c.mp*100)+'%';$('spbar').style.width=Math.max(0,Math.min(100,S.sp||0))+'%';$('lev').textContent=S.lev;$('xp').textContent=S.xp+'/'+S.level*100;$('skill').textContent=c.skill.toUpperCase();$('potion').textContent='POTION ×'+(S.potions??3);$('battle').textContent=S.battle?'BATTLE ON':'BATTLE'}
@@ -118,12 +169,14 @@ function applyGearVisuals(){
 }
 function buildWorld(){
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
- scene=new THREE.Scene();scene.background=new THREE.Color(zone==='city'?0x9db7c7:0x718a75);scene.fog=new THREE.Fog(zone==='city'?0x9db7c7:0x718a75,22,75);
+ scene=new THREE.Scene();scene.background=new THREE.Color(zone==='city'?0x172b42:0x182b2a);scene.fog=new THREE.Fog(zone==='city'?0x172b42:0x182b2a,zone==='city'?28:24,zone==='city'?92:82);
  camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,150);
- renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xdcecff,0x35402f,2));
- let sun=new THREE.DirectionalLight(0xffe6c1,2.1);sun.position.set(-8,16,7);sun.castShadow=true;scene.add(sun);
- let floor=new THREE.Mesh(new THREE.PlaneGeometry(130,130),mat(zone==='city'?0x777e78:0x506b4c));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.replaceChildren(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xa9d7f4,0x18202b,1.35));
+ let sun=new THREE.DirectionalLight(zone==='city'?0xb9dcff:0xffd5a0,2.5);sun.position.set(-10,22,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;scene.add(sun);
+ let rim=new THREE.DirectionalLight(0x55c9e8,.75);rim.position.set(8,7,-12);scene.add(rim);
+ let floorMat=new THREE.MeshStandardMaterial({color:zone==='city'?0x354452:0x263e35,roughness:.94,metalness:.04});
+ let floor=new THREE.Mesh(new THREE.PlaneGeometry(130,130),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  // path and environment props
  if(zone==='city'){
   box(12,.12,70,0x777b80,0,.06,0);
@@ -133,16 +186,16 @@ function buildWorld(){
  }else{
   for(let i=0;i<34;i++){let x=(Math.random()-.5)*48,z=(Math.random()-.5)*48;if(Math.abs(x)<4&&Math.abs(z)<5)continue;let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.35,2.8,7),mat(0x574334));trunk.position.set(x,1.4,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.7,4,8),mat(i%3?0x315b3b:0x536d3c));crown.position.set(x,4,z);scene.add(crown)}
  }
- player=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,5,10),mat(classes[active].color,.55,.25));body.position.y=1.15;body.castShadow=true;player.add(body);
- let head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),mat(0xd8b69b));head.position.y=2;player.add(head);
+ player=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.82,7,14),mat(classes[active].color,.55,.25));body.position.y=1.25;body.castShadow=true;player.add(body);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.235,20,16),mat(0xd8b69b));head.position.y=2.02;player.add(head);
  scene.add(player);applyGearVisuals();player.position.set(0,0,zone==='city'?5:0);
  if(zone==='frontier'){spawnWave(5);$('target').style.display='block'}else{$('target').style.display='none';enemy=null;enemies=[]}
  $('zone').textContent=zone==='city'?'THE LAST SANCTUARY':'CORRUPTED FRONTIER';
 }
 function spawnOne(x,z,index=0){
  let mob=new THREE.Group();
- let body=new THREE.Mesh(new THREE.DodecahedronGeometry(.78,1),mat(index%2?0x789c48:0x5d873e));
- body.position.y=1;body.castShadow=true;mob.add(body);
+ let body=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,2),mat(index%2?0x526d49:0x394f4c,.72,.12));
+ body.scale.set(1.05,.82,1.28);body.position.y=.95;body.castShadow=true;mob.add(body);
  let eyes=new THREE.Mesh(new THREE.BoxGeometry(.55,.12,.1),mat(0xff4938));
  eyes.position.set(0,1.32,.68);mob.add(eyes);
  let hp=90+(S.level-1)*8;
@@ -208,7 +261,11 @@ $('quest').onclick=renderQuestLog;
 $('inventory').onclick=()=>{
  let eq=S.equipment||{};
  let slots=['weapon','armor','accessory'].map(slot=>`<div class="entry"><b>${slot.toUpperCase()}</b>: ${eq[slot]||'Empty'}</div>`).join('');
- let items=(S.inventory||[]).map((n,i)=>{let worn=Object.values(eq).includes(n);return `<div class="entry">${itemLabel(n)}<br>${worn?'<span class="worn-tag">✓ ОБЛЕЧЕНО</span>':'<button data-equip="'+n+'">EQUIP</button>'}</div>`}).join('');
+ let items=(S.inventory||[]).map(it=>{
+  let n=itemName(it),slot=ITEM_DB[n]?.slot||'weapon',worn=S.equippedIds?.[slot]===it.id;
+  let sell=itemSellPrice(n);
+  return `<div class="entry">${itemLabel(n)}<br><small>Цена: ${ITEM_DB[n]?.price||20} LEV · Продажба: ${sell} LEV</small><br>${worn?'<span class="worn-tag">✓ ОБЛЕЧЕН ЕКЗЕМПЛЯР</span>':`<button data-equip="${it.id}">EQUIP</button> <button data-sell="${it.id}">ПРОДАЙ · ${sell} LEV</button>`}</div>`
+ }).join('');
  openModal('EQUIPMENT & INVENTORY',`<h3>Equipped</h3>${slots}<h3>Backpack (${(S.inventory||[]).length})</h3>${items||'Няма предмети.'}`)
 };
 $('character').onclick=()=>{let c=characterStats(),g=gearStats();openModal('CHARACTER STATUS',`<div class="statgrid"><div class="stat">CLASS<br><b>${active}</b></div><div class="stat">LEVEL<br><b>${S.level}</b></div><div class="stat">HP<br><b>${Math.ceil(S.hp)} / ${c.hp}</b></div><div class="stat">MP<br><b>${Math.ceil(S.mp)} / ${c.mp}</b></div><div class="stat">ATTACK<br><b>${c.atk}</b> <small>(gear +${g.atk})</small></div><div class="stat">DEFENSE<br><b>${c.def}</b> <small>(gear +${g.def})</small></div><div class="stat">EXP<br><b>${S.xp}/${S.level*100}</b></div><div class="stat">LEV<br><b>${S.lev}</b></div></div><h3>Equipped</h3><p>Weapon: ${S.equipment?.weapon||'—'}</p><p>Armor: ${S.equipment?.armor||'—'}</p><p>Accessory: ${S.equipment?.accessory||'—'}</p>`)}
@@ -226,16 +283,63 @@ $('modalBody').addEventListener('click',e=>{
   let q=QUESTS.find(x=>x.id===e.target.dataset.confirmabandon),st=q&&S.questState[q.id];
   if(q&&st&&st.accepted&&!st.claimed){st.accepted=false;st.progress=0;st.completed=false;if(S.activeQuestId===q.id)S.activeQuestId=null;if(q.id==='first_hunt'){S.questAccepted=false;S.questKills=0}save(false);toast('Отказа се от задачата: '+q.name);renderQuestLog()}
  }
+ if(e.target.dataset.sell){
+  let idx=(S.inventory||[]).findIndex(x=>x.id===e.target.dataset.sell);
+  if(idx>=0){
+   let it=S.inventory[idx],n=itemName(it),slot=ITEM_DB[n]?.slot||'weapon';
+   if(S.equippedIds?.[slot]===it.id){toast('Не можеш да продадеш облечен предмет.')}
+   else{let value=itemSellPrice(n);S.inventory.splice(idx,1);S.lev+=value;updateHud();save(false);toast('Продадено: '+n+' · +'+value+' LEV');$('inventory').click()}
+  }
+ }
  if(e.target.id==='buyPotion'){if(S.lev>=40){S.lev-=40;S.potions=(S.potions||0)+1;updateHud();save()}else toast('Недостатъчно LEV')}
- if(e.target.dataset.equip){let n=e.target.dataset.equip,v=ITEM_DB[n]||{slot:n.toLowerCase().includes('armor')?'armor':'weapon'};S.equipment=S.equipment||{};S.equipment[v.slot]=n;applyGearVisuals();save(false);updateHud();$('inventory').click();toast('Екипирано: '+n)}
- if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];if(!S.inventory.includes(item))S.inventory.push(item);S.equipment=S.equipment||{};S.equipment[e.target.id==='buySword'?'weapon':'armor']=item;applyGearVisuals();updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
+ if(e.target.dataset.equip){
+  let it=(S.inventory||[]).find(x=>x.id===e.target.dataset.equip),n=it&&itemName(it),v=ITEM_DB[n]||{slot:n.toLowerCase().includes('armor')?'armor':'weapon'};
+  if(it){S.equipment=S.equipment||{};S.equippedIds=S.equippedIds||{};S.equipment[v.slot]=n;S.equippedIds[v.slot]=it.id;applyGearVisuals();save(false);updateHud();$('inventory').click();toast('Екипирано: '+n)}
+ }
+ if(e.target.id==='buySword'||e.target.id==='buyArmor'){let price=e.target.id==='buySword'?180:160;if(S.lev>=price){let item=e.target.id==='buySword'?'Iron Sword':'Guard Armor';S.lev-=price;S.inventory=S.inventory||[];let bought=makeItem(item);S.inventory.push(bought);S.equipment=S.equipment||{};S.equippedIds=S.equippedIds||{};let slot=e.target.id==='buySword'?'weapon':'armor';S.equipment[slot]=item;S.equippedIds[slot]=bought.id;applyGearVisuals();updateHud();save(false);toast('Купен и екипиран: '+item)}else toast('Недостатъчно LEV')}
 });
 $('save').onclick=save;
 const stick=$('stick'),nub=$('nub');let stickId=null;
 function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy)||1,m=40;if(l>m){dx=dx/l*m;dy=dy/l*m}joy={x:dx/m,y:dy/m};nub.style.transform=`translate(${dx}px,${dy}px)`}
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId===stickId){stickId=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 rendererDomSetup();
-function rendererDomSetup(){let el=root;el.addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS'&&e.clientX>130){drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)}});el.addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*.006;camDist=Math.max(4,Math.min(10,camDist+(e.clientY-drag.y)*.01));drag={x:e.clientX,y:e.clientY}}});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null)}
+function rendererDomSetup(){
+ let el=root,activePointers=new Map(),lastPinch=null;
+ const clampZoom=()=>{camDist=Math.max(3.5,Math.min(14,camDist))};
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ el.addEventListener('pointerdown',e=>{
+  if(e.target.tagName!=='CANVAS'||e.clientX<=130)return;
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+  if(activePointers.size===1){drag={x:e.clientX,y:e.clientY};lastPinch=null}
+  else if(activePointers.size===2){
+   const pts=[...activePointers.values()];lastPinch=distance(pts[0],pts[1]);drag=null;
+  }
+ });
+ el.addEventListener('pointermove',e=>{
+  if(!activePointers.has(e.pointerId))return;
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size>=2){
+   const pts=[...activePointers.values()].slice(0,2),d=distance(pts[0],pts[1]);
+   if(lastPinch!==null&&lastPinch>0){camDist*=lastPinch/d;clampZoom()}
+   lastPinch=d;drag=null;
+  }else if(drag){
+   yaw-=(e.clientX-drag.x)*.006;
+   // Vertical one-finger drag remains a convenient zoom gesture.
+   camDist+=(e.clientY-drag.y)*.012;clampZoom();
+   drag={x:e.clientX,y:e.clientY};
+  }
+ });
+ const release=e=>{
+  activePointers.delete(e.pointerId);
+  if(activePointers.size===1){const pt=[...activePointers.values()][0];drag={x:pt.x,y:pt.y};lastPinch=null}
+  else if(activePointers.size===0){drag=null;lastPinch=null}
+ };
+ el.addEventListener('pointerup',release);
+ el.addEventListener('pointercancel',release);
+ el.addEventListener('wheel',e=>{e.preventDefault();camDist+=e.deltaY*.008;clampZoom()},{passive:false});
+}
+
 let hudTick=0,saveTick=0;
 function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);
  if(player){
