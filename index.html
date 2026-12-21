@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923"><link rel="manifest" href="manifest.webmanifest">
-<title>CABAL: Reawakening — v5.4 GLB Character Scale Fix</title>
+<title>CABAL: Reawakening — v5.5 Character Scale and Idle Fix</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121b;color:#f5f0e7;font-family:system-ui;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
@@ -259,7 +259,7 @@ function applyGearVisuals(){
 function buildWorld(){
  // Stop and detach the previous imported character before rebuilding the scene.
  if(characterMixer){characterMixer.stopAllAction();characterMixer=null;}
- characterActions={};characterModel=null;characterModelReady=false;
+ characterActions={};characterModel=null;characterModelReady=false;characterRestPose=[];
 
  if(renderer){renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
  scene=new THREE.Scene();scene.background=new THREE.Color(0x172b42);scene.fog=new THREE.Fog(0x172b42,42,155);
@@ -518,7 +518,7 @@ async function loadRealWarriorModel(){
   // Normalize source dimensions to the existing character scale and place feet on ground.
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
-  const targetHeight=1.85;
+  const targetHeight=1.45;
   const scale=targetHeight/Math.max(size.y,.001);
   model.scale.setScalar(scale);
   const scaledBounds=new THREE.Box3().setFromObject(model);
@@ -542,15 +542,16 @@ async function loadRealWarriorModel(){
   }
   characterModel=model;
   characterModelReady=true;
+  captureCharacterRestPose(model);
   if(gltf.animations?.length){
    characterMixer=new THREE.AnimationMixer(model);
    for(const clip of gltf.animations){
     const action=characterMixer.clipAction(clip);
     characterActions[clip.name.toLowerCase()]=action;
    }
-   // Do not start walk/run on load. The model stays still until the player moves.
-   const idle=characterActions.idle;
-   if(idle) idle.reset().play();
+   // The supplied asset has walk/run only. Keep the bind pose until input starts locomotion.
+   characterMixer.stopAllAction();
+   restoreCharacterRestPose();
   }
   toast('Real 3D Warrior loaded');
  }catch(err){
@@ -558,20 +559,46 @@ async function loadRealWarriorModel(){
   toast('3D моделът не се зареди – използва се резервният герой');
  }
 }
-function updateRealWarriorAnimation(moving,sprinting,dt){
- if(!characterMixer)return;
- const walk=characterActions.walk||characterActions.run;
- const run=characterActions.run||walk;
- const desired=sprinting?run:walk;
- if(moving && desired){
-  for(const action of Object.values(characterActions)){
-   if(action!==desired && action.isRunning()) action.fadeOut(.16);
-  }
-  if(!desired.isRunning()) desired.reset().fadeIn(.16).play();
-  else desired.setEffectiveWeight(1);
- }else{
-  for(const action of Object.values(characterActions)) if(action.isRunning()) action.fadeOut(.16);
+let characterRestPose=[];
+function captureCharacterRestPose(model){
+ characterRestPose=[];
+ model.traverse(o=>{
+  if(o.isBone) characterRestPose.push({bone:o,position:o.position.clone(),quaternion:o.quaternion.clone(),scale:o.scale.clone()});
+ });
+}
+function restoreCharacterRestPose(){
+ for(const p of characterRestPose){
+  p.bone.position.copy(p.position);
+  p.bone.quaternion.copy(p.quaternion);
+  p.bone.scale.copy(p.scale);
  }
+ if(characterModel) characterModel.updateMatrixWorld(true);
+}
+function stopCharacterLocomotion(){
+ if(characterMixer) characterMixer.stopAllAction();
+ restoreCharacterRestPose();
+}
+function updateRealWarriorAnimation(moving,sprinting,dt){
+ if(!characterMixer || !characterModel) return;
+ const walk=characterActions.walk;
+ const run=characterActions.run;
+ const desired=sprinting?(run||walk):(walk||run);
+ if(!moving){
+  if(Object.values(characterActions).some(a=>a.isRunning())) stopCharacterLocomotion();
+  return;
+ }
+ // Only locomotion clips may play. Never leave a walk/run clip running at idle.
+ for(const action of Object.values(characterActions)){
+  if(action!==desired && action.isRunning()) action.stop();
+ }
+ if(desired && !desired.isRunning()){
+  restoreCharacterRestPose();
+  desired.reset();
+  desired.setLoop(THREE.LoopRepeat,Infinity);
+  desired.clampWhenFinished=false;
+  desired.play();
+ }
+ if(desired) desired.setEffectiveWeight(1);
  characterMixer.update(dt);
 }
 
@@ -817,7 +844,7 @@ let mx=joy.x,my=joy.y;let movingNow=false;let animTime=clock.elapsedTime;
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i],u=p.userData;u.elapsed+=dt;const t=Math.min(1,u.elapsed/u.duration);p.position.lerpVectors(u.start,u.end,t);p.rotation.z+=dt*u.spin;if(t>=1){scene.remove(p);p.geometry.dispose();p.material.dispose();projectiles.splice(i,1)}}
  for(let i=dyingEnemies.length-1;i>=0;i--){const mob=dyingEnemies[i],t=Math.min(1,(frameNow-mob.userData.deathAt)/620);mob.rotation.x=-t*1.25;mob.position.y=-t*.55;mob.scale.setScalar(Math.max(.02,1-t));if(t>=1){scene.remove(mob);dyingEnemies.splice(i,1)}}
  for(const mob of enemies){if(mob.userData.hitUntil>frameNow){const pulse=1+Math.sin((mob.userData.hitUntil-frameNow)/240*Math.PI)*.2;mob.scale.setScalar(pulse)}else mob.scale.setScalar(1)}
- let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.75,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.02,player.position.z);
+ let offset=new THREE.Vector3(Math.sin(yaw)*camDist,2.15,Math.cos(yaw)*camDist);let desired=player.position.clone().add(offset);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,0.82,player.position.z);
  if(zone==='frontier'&&enemies.length){
  for(const mob of enemies){mob.position.z=Math.min(-27,mob.position.z);mob.userData.phase+=dt*3.2;mob.position.y=Math.sin(mob.userData.phase)*.055;mob.rotation.y=Math.sin(mob.userData.phase*.45)*.08;let d=mob.position.distanceTo(player.position);
   if(d>1.8){let v=player.position.clone().sub(mob.position).normalize();mob.position.addScaledVector(v,dt*.48);mob.position.z=Math.min(-27,mob.position.z)}

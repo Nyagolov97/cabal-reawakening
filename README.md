@@ -40,3 +40,10 @@
 - Normalizes both male and female imported characters to 1.85 world units tall.
 - Lowers the third-person camera offset and look-at point to frame the shorter character correctly.
 - Keeps the imported character grounded at floor level.
+
+
+## v5.5 – character scale and idle locomotion fix
+- Reduced normalized character height to 1.45 game units and reframed the third-person camera.
+- Stops walk/run clips immediately when joystick/keyboard movement stops.
+- Captures and restores the imported skeleton's bind pose while idle, preventing continued locomotion at rest.
+- The supplied GLB assets are unchanged and are intentionally excluded from this ZIP; keep the existing `assets/characters/` folder in GitHub.
