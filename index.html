@@ -151,7 +151,7 @@ if(!S.questState.first_hunt){let n=Math.min(3,Math.max(0,S.questKills||0));S.que
 for(const q of QUESTS)S.questState[q.id]=S.questState[q.id]||{progress:0,accepted:false,claimed:false,completed:false};
 if(S.questState.first_hunt.completed)S.questState.first_hunt.progress=3;
 S.activeQuestId=S.activeQuestId||(QUESTS.find(q=>S.questState[q.id].accepted&&!S.questState[q.id].claimed)?.id||null);
-let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,cameraPitch=0.24,camDist=8.0,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
+let scene,camera,renderer,player,enemy,ground,enemies=[],dyingEnemies=[],projectiles=[],clock=new THREE.Clock(),yaw=0,cameraPitch=0.24,camDist=12.0,joy={x:0,y:0},drag=null,zone=S.zone||'city',enemyHP=80,lastAttack=0,lastEnemyHit=0,targetEnemy=null;
 const keys={};let sprinting=false;addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!e.repeat)attack(false);if(e.code==='KeyQ'&&!e.repeat)attack(true);if(e.code==='KeyB'&&!e.repeat)$('battle').click();if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=true});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft'||e.code==='ShiftRight')sprinting=false});
 function toast(t){let e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',1900)}
 function save(show=true){try{if(S.questState?.first_hunt){S.questAccepted=!!S.questState.first_hunt.accepted||!!S.questState.first_hunt.completed;S.questClaimed=!!S.questState.first_hunt.claimed;S.questKills=Math.min(3,S.questState.first_hunt.progress||0)}S.zone=zone;roster[active]=S;localStorage.setItem('cabal-roster-v10',JSON.stringify(roster));localStorage.setItem('cabal-active-v11',active);if(show)toast('Героят е запазен локално.')}catch(e){toast('Грешка при запазването. Провери паметта на браузъра.')}}
@@ -927,11 +927,11 @@ function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId===stickId){stickId=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 rendererDomSetup();
 function rendererDomSetup(){
- let el=root,activePointers=new Map(),lastPinch=null;
- const clampZoom=()=>{camDist=Math.max(3.5,Math.min(28,camDist))};
+ let el=renderer.domElement,activePointers=new Map(),lastPinch=null;
+ const clampZoom=()=>{camDist=Math.max(3.5,Math.min(80,camDist))};
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  el.addEventListener('pointerdown',e=>{
-  if(e.target.tagName!=='CANVAS'||e.clientX<=130)return;
+  if(e.clientX<=130)return;
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try{el.setPointerCapture(e.pointerId)}catch(_){}
   if(activePointers.size===1){drag={x:e.clientX,y:e.clientY};lastPinch=null}
@@ -944,7 +944,7 @@ function rendererDomSetup(){
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(activePointers.size>=2){
    const pts=[...activePointers.values()].slice(0,2),d=distance(pts[0],pts[1]);
-   if(lastPinch!==null&&lastPinch>0){camDist*=lastPinch/d;clampZoom()}
+   if(lastPinch!==null&&lastPinch>0){camDist*=Math.pow(lastPinch/d,1.35);clampZoom()}
    lastPinch=d;drag=null;
   }else if(drag){
    yaw-=(e.clientX-drag.x)*.006;

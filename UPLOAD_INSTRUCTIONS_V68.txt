@@ -1,0 +1,9 @@
+CABAL: Reawakening Android v6.8
+IMPORTANT: This package includes the original wolf GLB, because the previous version showed fallback animals on the phone.
+Upload/replace these two paths in the GitHub repository:
+1) index.html (repository root)
+2) assets/creatures/arctic-wolf-rigged.glb (exact path; create folders if missing)
+Do not delete or replace any other assets, classic.html, or desktop files.
+Camera: initial distance 12, maximum distance 80, stronger two-finger pinch response.
+Wolf: original rigged Arctic Wolf GLB, 5 animations: death, howl, idle, run, walk.
+Checks: JavaScript syntax and ZIP integrity passed. Actual Android rendering still needs device verification.
