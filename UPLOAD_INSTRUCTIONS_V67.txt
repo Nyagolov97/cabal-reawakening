@@ -1,0 +1,8 @@
+CABAL: Reawakening Android v6.7
+- Replace only the repository-root index.html.
+- The existing assets/creatures/arctic-wolf-rigged.glb must remain in GitHub at that exact path.
+- Do not delete or replace assets, classic.html, or any other existing files.
+- Restores the original rigged Arctic Wolf model and its idle/walk/run/howl/death animations.
+- Wolf target height normalized to approximately 0.88 world units (adult-wolf scale beside the 1.68m character).
+- Camera starts slightly farther back and pinch zoom maximum increased from 14 to 28.
+- Syntax checked and ZIP integrity checked; not visually tested on a device.
