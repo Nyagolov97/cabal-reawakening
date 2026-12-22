@@ -135,7 +135,8 @@ async function makeGreatsword(){
  const targetLength=1.48;
  swordModel.scale.setScalar(targetLength/maxDim);
  // GLB grip is at the high-Y end. Move that grip to the right palm.
- swordModel.position.set(0,-1.39,0);
+ // The imported GLB origin is already at the hilt/grip base.
+ swordModel.position.set(0,0,0);
  swordModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  root.add(swordModel);
  // Parent to the right hand so the weapon follows the dominant hand's animation.
@@ -148,7 +149,8 @@ async function makeGreatsword(){
  return root;
 }
 function rotateJointToward(joint,effector,target){
- const jp=new THREE.Vector3(),ep=new THREE.Vector3();joint.getWorldPosition(jp);effector.getWorldPosition(ep);
+ const jp=new THREE.Vector3(),ep=new THREE.Vector3();
+ joint.getWorldPosition(jp);effector.getWorldPosition(ep);
  const from=ep.sub(jp),to=target.clone().sub(jp);
  if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)return;
  const delta=new THREE.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
@@ -156,21 +158,20 @@ function rotateJointToward(joint,effector,target){
  const desiredWorld=delta.multiply(worldQ);
  const parentQ=joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
  joint.quaternion.copy(parentQ.multiply(desiredWorld));
- joint.updateMatrixWorld(true);
+ joint.updateMatrixWorld(true);actor.updateMatrixWorld(true);
 }
 function updateSwordFromHands(){
  if(!greatsword||!actor||!handBones.left||!handBones.right)return;
- // The support hand is constrained to the lower part of the same two-handed grip.
- // Target is expressed in the right-hand local frame, so it follows the sword in every pose.
+ // Keep the support palm close to the dominant palm on the same two-hand grip.
  handBones.right.updateMatrixWorld(true);
- const gripTarget= new THREE.Vector3(0,-0.19,0).applyMatrix4(handBones.right.matrixWorld);
- const leftForearm=actor.getObjectByName('LeftForeArm');
+ const gripTarget=new THREE.Vector3(0,0.16,0).applyMatrix4(handBones.right.matrixWorld);
  const leftArm=actor.getObjectByName('LeftArm');
- if(leftForearm&&leftArm){
-  for(let i=0;i<5;i++){
-   rotateJointToward(leftForearm,handBones.left,gripTarget);
-   rotateJointToward(leftArm,handBones.left,gripTarget);
-  }
+ const leftForearm=actor.getObjectByName('LeftForeArm');
+ if(!leftArm||!leftForearm)return;
+ // Two-joint CCD solve, refreshed after every joint rotation.
+ for(let i=0;i<8;i++){
+  rotateJointToward(leftForearm,handBones.left,gripTarget);
+  rotateJointToward(leftArm,handBones.left,gripTarget);
  }
 }
 function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
