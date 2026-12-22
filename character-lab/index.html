@@ -31,7 +31,7 @@ footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(-
 </script>
 </head>
 <body>
-<header><div><h1>CABAL: REAWAKENING</h1><small>CHARACTER LAB · PROTOTYPE 02</small></div><div id="status">Зареждане на Three.js…</div></header>
+<header><div><h1>CABAL: REAWAKENING</h1><small>CHARACTER LAB · WARRIOR GREATSWORD TEST</small></div><div id="status">Зареждане на Three.js…</div></header>
 <main>
 <aside>
  <section class="group"><h2>Персонаж</h2>
@@ -44,6 +44,10 @@ footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(-
   <label for="animation">Движение</label><select id="animation"></select>
   <div class="row"><button id="play" class="primary">▶ Пусни</button><button id="stop">■ Спри</button></div>
   <div id="animName">Няма заредена анимация</div>
+ </section>
+ <section class="group"><h2>Warrior · Двуръчен меч</h2>
+  <div class="row"><button id="swordToggle" class="primary">Greatsword: ON</button><button id="swordReset">Нулирай позицията</button></div>
+  <div style="color:#aab7c6;font-size:11px;line-height:1.5;margin-top:8px">Тестов двуръчен меч без щит. Позицията се изчислява спрямо двете длани; окончателното напасване ще направим след проверка на бойните пози.</div>
  </section>
  <section class="group"><h2>Бойна проверка</h2>
   <div class="row"><button data-clip="Sword Idle">Sword Idle</button><button data-clip="Sword Slash">Sword Slash</button><button data-clip="Sword Thrust">Sword Thrust</button><button data-clip="Sword Block">Sword Block</button><button data-clip="Dodge">Dodge</button><button data-clip="Death Collapse">Death</button></div>
@@ -58,7 +62,7 @@ footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(-
 </aside>
 <div id="viewport"><div id="loading">Зареждане на Character Lab…</div><div id="hint">Плъзни за завъртане · Скрол/щипка за zoom</div></div>
 </main>
-<footer>Вътрешен прототип 02 · Самостоятелен тест, не променя основната Android игра · Vinish.Dev CC BY 4.0 – включи авторски кредит при разпространение.</footer>
+<footer>Вътрешен прототип · двуръчен меч · Самостоятелен тест, не променя основната Android игра · Vinish.Dev CC BY 4.0 – включи авторски кредит при разпространение.</footer>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -114,18 +118,52 @@ async function loadAssetGLTF(file){
  throw new Error(`Файлът ${file} не е намерен. Проверени пътища: ${tried}. Последна грешка: ${lastError?.message||'unknown'}`);
 }
 let currentCategory=0;
+let greatsword=null, swordVisible=true, handBones={left:null,right:null};
 const status=t=>$('status').textContent=t;
 function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
 new ResizeObserver(resize).observe($('viewport'));resize();
+
+function makeGreatsword(){
+ const g=new THREE.Group();g.name='Warrior_TwoHanded_Greatsword';
+ const steel=new THREE.MeshStandardMaterial({color:0xb9c5d1,metalness:.88,roughness:.24});
+ const dark=new THREE.MeshStandardMaterial({color:0x202a36,metalness:.72,roughness:.34});
+ const gold=new THREE.MeshStandardMaterial({color:0xb58a42,metalness:.82,roughness:.25});
+ // Local +Y points from pommel/grip toward the blade tip.
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.43,12),dark);grip.position.y=-.02;g.add(grip);
+ const pommel=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),gold);pommel.position.y=-.27;g.add(pommel);
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(.48,.065,.105),gold);guard.position.y=.22;g.add(guard);
+ const bladeShape=new THREE.Shape();bladeShape.moveTo(-.075,.22);bladeShape.lineTo(-.115,.38);bladeShape.lineTo(-.105,1.16);bladeShape.lineTo(0,1.43);bladeShape.lineTo(.105,1.16);bladeShape.lineTo(.115,.38);bladeShape.lineTo(.075,.22);bladeShape.close();
+ const bladeGeo=new THREE.ExtrudeGeometry(bladeShape,{depth:.035,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012});
+ bladeGeo.translate(0,0,-.0175);const blade=new THREE.Mesh(bladeGeo,steel);g.add(blade);
+ const fuller=new THREE.Mesh(new THREE.BoxGeometry(.018,.68,.008),dark);fuller.position.set(0,.83,.025);g.add(fuller);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ return g;
+}
+function updateSwordFromHands(){
+ if(!greatsword||!actor||!handBones.left||!handBones.right)return;
+ const l=new THREE.Vector3(),r=new THREE.Vector3();handBones.left.getWorldPosition(l);handBones.right.getWorldPosition(r);
+ // The grip is centered between both palms. The blade points upward/forward;
+ // the small hand-span correction keeps the handle visually between the hands.
+ const mid=l.clone().add(r).multiplyScalar(.5);
+ const span=l.distanceTo(r);
+ const up=new THREE.Vector3(0,1,0);
+ const forward=new THREE.Vector3(0,0,1);
+ const axis=up.clone().add(forward.clone().multiplyScalar(.18)).normalize();
+ greatsword.position.copy(mid).add(new THREE.Vector3(0,.02,0));
+ greatsword.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+ greatsword.scale.setScalar(THREE.MathUtils.clamp(0.9+span*.12,.9,1.08));
+}
 function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
-function disposeActor(){if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
+function disposeActor(){if(greatsword){scene.remove(greatsword);greatsword=null;}handBones={left:null,right:null};if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
 async function loadActor(){
  disposeActor();$('loading').classList.remove('hidden');status('Зареждане на персонаж…');
  try{const gltf=await loadAssetGLTF($('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
   actor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(wire){o.material=o.material.clone();o.material.wireframe=true}}});
   const box=new THREE.Box3().setFromObject(actor);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   actor.position.x-=center.x;actor.position.z-=center.z;actor.position.y-=box.min.y;
+  handBones.left=actor.getObjectByName('LeftHand');handBones.right=actor.getObjectByName('RightHand');
   const height=size.y;const s=1.8/height;actor.scale.setScalar(s);scene.add(actor);
+  greatsword=makeGreatsword();scene.add(greatsword);greatsword.visible=swordVisible;
   controls.target.set(0,.95,0);camera.position.set(2.9,1.8,4.7);controls.update();
   mixer=new THREE.AnimationMixer(actor);
   // Body GLBs include their own base clips; load all external animation sets and cache their clips.
@@ -169,10 +207,12 @@ $('play').onclick=()=>{const c=allClips[Number($('animation').value)];if(c)playC
 $('stop').onclick=()=>{if(activeAction)activeAction.paused=true};
 $('speed').oninput=e=>{const v=Number(e.target.value);$('speedValue').textContent=v.toFixed(2)+'×';if(activeAction)activeAction.setEffectiveTimeScale(v)};
 $('reset').onclick=()=>{camera.position.set(2.9,1.8,4.7);controls.target.set(0,.95,0);controls.update()};
+$('swordToggle').onclick=()=>{swordVisible=!swordVisible;if(greatsword)greatsword.visible=swordVisible;$('swordToggle').textContent='Greatsword: '+(swordVisible?'ON':'OFF')};
+$('swordReset').onclick=()=>{if(greatsword){greatsword.rotation.set(0,0,0);updateSwordFromHands()}};
 $('wire').onclick=()=>{wire=!wire;$('wire').textContent='Wireframe: '+(wire?'ON':'OFF');if(actor)actor.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
 document.querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>playQuickClip(b.dataset.clip));
 const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);updateSwordFromHands();controls.update();renderer.render(scene,camera)}
 animate();
 fillBodies();loadActor();loadCategory(0);
 </script>
