@@ -1,1 +1,153 @@
-character-lab
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CABAL: Reawakening — Character Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#090d13;--panel:#111a25;--line:#263548;--gold:#d8ad58;--muted:#91a0b3}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 30%,#1a2b3c 0,#090d13 65%);color:#edf2f7;font:14px system-ui,Segoe UI,sans-serif;min-height:100vh}
+header{padding:14px 18px;border-bottom:1px solid var(--line);background:#080d14dd;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:17px;margin:0;letter-spacing:.08em}header small{color:var(--gold);display:block;font-size:10px;letter-spacing:.2em;margin-top:3px}
+#status{font-size:11px;color:var(--muted);text-align:right}
+main{display:grid;grid-template-columns:minmax(260px,330px) 1fr;min-height:calc(100vh - 57px)}
+aside{padding:16px;border-right:1px solid var(--line);background:#0d141edb;overflow:auto}
+.group{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:#111a25}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--gold);margin:0 0 10px}
+label{display:block;color:var(--muted);font-size:11px;margin:9px 0 5px}
+select,button{width:100%;background:#1a2736;color:#eef4fa;border:1px solid #34475d;border-radius:8px;padding:10px;font:inherit}
+button{cursor:pointer}button:active{transform:translateY(1px)}button.primary{background:#725225;border-color:#b98c42}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row button{font-size:12px}
+#viewport{position:relative;min-height:620px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:absolute;bottom:14px;left:14px;color:#b5c1ce;background:#0b111bcc;padding:9px 12px;border:1px solid #34475d;border-radius:8px;font-size:11px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#090d13;color:#d8ad58;z-index:3}
+#loading.hidden{display:none}
+#animName{font-size:12px;color:#d8ad58;margin-top:8px;min-height:18px}
+footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(--line)}
+@media(max-width:760px){main{display:flex;flex-direction:column}#viewport{order:0;min-height:54vh;height:54vh}aside{order:1;border-right:0;border-top:1px solid var(--line);overflow:visible}.group{margin-bottom:9px}header{position:sticky;top:0;z-index:5}#status{max-width:46%}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header><div><h1>CABAL: REAWAKENING</h1><small>CHARACTER LAB · PROTOTYPE 02</small></div><div id="status">Зареждане на Three.js…</div></header>
+<main>
+<aside>
+ <section class="group"><h2>Персонаж</h2>
+  <label for="gender">Пол</label><select id="gender"><option value="man">Мъж</option><option value="woman">Жена</option></select>
+  <label for="body">Телосложение</label><select id="body"></select>
+  <div class="row" style="margin-top:9px"><button id="reset">Нулирай камерата</button><button id="wire">Wireframe: OFF</button></div>
+ </section>
+ <section class="group"><h2>Анимации</h2>
+  <label for="category">Категория</label><select id="category"></select>
+  <label for="animation">Движение</label><select id="animation"></select>
+  <div class="row"><button id="play" class="primary">▶ Пусни</button><button id="stop">■ Спри</button></div>
+  <div id="animName">Няма заредена анимация</div>
+ </section>
+ <section class="group"><h2>Бойна проверка</h2>
+  <div class="row"><button data-clip="Sword Idle">Sword Idle</button><button data-clip="Sword Slash">Sword Slash</button><button data-clip="Sword Thrust">Sword Thrust</button><button data-clip="Sword Block">Sword Block</button><button data-clip="Dodge">Dodge</button><button data-clip="Death Collapse">Death</button></div>
+ </section>
+ <section class="group"><h2>Скорост</h2>
+  <label for="speed">Скорост на анимацията: <span id="speedValue">1.0×</span></label>
+  <input id="speed" type="range" min=".25" max="2" step=".05" value="1" style="width:100%">
+ </section>
+ <section class="group"><h2>Бележки</h2>
+  <div style="color:#aab7c6;font-size:12px;line-height:1.55">Тестова среда за проверка на 65-костния скелет, телосложенията и анимациите. Моделите и анимациите се зареждат локално от тази папка.</div>
+ </section>
+</aside>
+<div id="viewport"><div id="loading">Зареждане на Character Lab…</div><div id="hint">Плъзни за завъртане · Скрол/щипка за zoom</div></div>
+</main>
+<footer>Вътрешен прототип 02 · Самостоятелен тест, не променя основната Android игра · Vinish.Dev CC BY 4.0 – включи авторски кредит при разпространение.</footer>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const bodyMap={
+ man:{Slim:'man-slim.glb',Athletic:'man-athletic.glb',Short:'man-short.glb',Tall:'man-tall.glb'},
+ woman:{Short:'woman-short.glb',Average:'woman-average.glb',Athletic:'woman-athletic.glb',Tall:'woman-tall.glb'}
+};
+const categories=[
+ ['A1 · Locomotion','a1-locomotion.glb'],['A2 · Idles','a2-idles.glb'],['A3 · Gestures','a3-gestures.glb'],
+ ['A4 · Jumps & Climbing','a4-jumps-climbing.glb'],['A5 · Sitting & Lying','a5-sitting-lying.glb'],
+ ['A6 · Actions','a6-actions.glb'],['A7 · Unarmed Combat','a7-unarmed-combat.glb'],
+ ['A8 · Weapon Combat','a8-weapon-combat.glb'],['A9 · Sports & Fitness','a9-sports-fitness.glb'],
+ ['A10 · Dance & Emotions','a10-dance-emotions.glb'],['A11 · Action & Death','a11-action-death.glb']
+];
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x101a26);scene.fog=new THREE.Fog(0x101a26,12,32);
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(3.2,2.0,5.2);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+$('viewport').appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=1.6;controls.maxDistance=9;controls.maxPolarAngle=Math.PI*.92;
+scene.add(new THREE.HemisphereLight(0xbad7ff,0x30251a,2.0));
+const key=new THREE.DirectionalLight(0xffe1b0,3.2);key.position.set(3,6,4);scene.add(key);
+const rim=new THREE.DirectionalLight(0x6a9bd8,2);rim.position.set(-4,3,-4);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(5,64),new THREE.MeshStandardMaterial({color:0x1b2934,roughness:.92,metalness:.05}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+const grid=new THREE.GridHelper(10,20,0x526477,0x293847);grid.position.y=-.01;scene.add(grid);
+const loader=new GLTFLoader();let actor=null,mixer=null,activeAction=null,clipMap=new Map(),allClips=[],animationCache=new Map(),wire=false;
+let currentCategory=0;
+const status=t=>$('status').textContent=t;
+function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+new ResizeObserver(resize).observe($('viewport'));resize();
+function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
+function disposeActor(){if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
+async function loadActor(){
+ disposeActor();$('loading').classList.remove('hidden');status('Зареждане на персонаж…');
+ try{const gltf=await loader.loadAsync('assets/'+$('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
+  actor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(wire){o.material=o.material.clone();o.material.wireframe=true}}});
+  const box=new THREE.Box3().setFromObject(actor);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
+  actor.position.x-=center.x;actor.position.z-=center.z;actor.position.y-=box.min.y;
+  const height=size.y;const s=1.8/height;actor.scale.setScalar(s);scene.add(actor);
+  controls.target.set(0,.95,0);camera.position.set(2.9,1.8,4.7);controls.update();
+  mixer=new THREE.AnimationMixer(actor);
+  // Body GLBs include their own base clips; load all external animation sets and cache their clips.
+  gltf.animations.forEach(c=>{clipMap.set(c.name,c)});
+  status('Персонаж зареден · '+Math.round(height*100)/100+' units');
+  $('loading').classList.add('hidden');
+  if(clipMap.has('Idle'))playClip('Idle');
+  else if(clipMap.has('Walk'))playClip('Walk');
+ }catch(e){console.error(e);status('Грешка при зареждане на персонаж');$('loading').textContent='Неуспешно зареждане: '+e.message;}
+}
+async function loadCategory(index){
+ currentCategory=index;const [name,file]=categories[index];status('Зареждане: '+name);
+ try{let clips=animationCache.get(file);if(!clips){const g=await loader.loadAsync('assets/'+file);clips=g.animations;animationCache.set(file,clips)}
+  allClips=clips;const sel=$('animation');sel.innerHTML='';clips.forEach((c,i)=>{clipMap.set(c.name,c);const o=document.createElement('option');o.value=String(i);o.textContent=c.name;sel.appendChild(o)});
+  status(name+' · '+clips.length+' движения');if(clips.length)playClip(clips[0].name);
+ }catch(e){console.error(e);status('Грешка при зареждане на анимации');}
+}
+function playClip(name){
+ if(!mixer||!clipMap.has(name)){status('Няма налична анимация: '+name);return}
+ if(activeAction){activeAction.fadeOut(.15)}
+ const clip=clipMap.get(name);activeAction=mixer.clipAction(clip);activeAction.reset().fadeIn(.15).play();activeAction.setEffectiveTimeScale(Number($('speed').value));
+ $('animName').textContent='Сега: '+name;
+}
+async function playQuickClip(name){
+ if(clipMap.has(name)){playClip(name);return}
+ status('Търсене на анимация: '+name+'…');
+ for(let i=0;i<categories.length;i++){
+  const file=categories[i][1];let clips=animationCache.get(file);
+  if(!clips){try{const g=await loader.loadAsync('assets/'+file);clips=g.animations;animationCache.set(file,clips)}catch(e){console.warn('Неуспешно зареждане',file,e);continue}}
+  const found=clips.find(c=>c.name===name);
+  if(found){$('category').value=String(i);await loadCategory(i);$('animation').value=String(allClips.findIndex(c=>c.name===name));playClip(name);return}
+ }
+ status('Анимацията не е намерена: '+name);
+}
+$('gender').addEventListener('change',()=>{fillBodies();loadActor()});
+$('body').addEventListener('change',loadActor);
+$('category').innerHTML=categories.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('');
+$('category').addEventListener('change',e=>loadCategory(Number(e.target.value)));
+$('animation').addEventListener('change',e=>{const c=allClips[Number(e.target.value)];if(c)playClip(c.name)});
+$('play').onclick=()=>{const c=allClips[Number($('animation').value)];if(c)playClip(c.name);else if(activeAction)activeAction.paused=false};
+$('stop').onclick=()=>{if(activeAction)activeAction.paused=true};
+$('speed').oninput=e=>{const v=Number(e.target.value);$('speedValue').textContent=v.toFixed(2)+'×';if(activeAction)activeAction.setEffectiveTimeScale(v)};
+$('reset').onclick=()=>{camera.position.set(2.9,1.8,4.7);controls.target.set(0,.95,0);controls.update()};
+$('wire').onclick=()=>{wire=!wire;$('wire').textContent='Wireframe: '+(wire?'ON':'OFF');if(actor)actor.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
+document.querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>playQuickClip(b.dataset.clip));
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
+animate();
+fillBodies();loadActor();loadCategory(0);
+</script>
+</body></html>
