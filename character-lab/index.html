@@ -133,10 +133,14 @@ async function makeGreatsword(){
  const size=bounds.getSize(new THREE.Vector3());
  const maxDim=Math.max(size.x,size.y,size.z);
  const targetLength=1.48;
- swordModel.scale.setScalar(targetLength/maxDim);
- // GLB grip is at the high-Y end. Move that grip to the right palm.
- // The imported GLB origin is already at the hilt/grip base.
- swordModel.position.set(0,0,0);
+ const weaponScale=targetLength/maxDim;
+ swordModel.scale.setScalar(weaponScale);
+ // In this GLB the crossguard is around Y=1.08 m and the blade runs
+ // toward Y=0. Put the crossguard/grip junction at the right palm;
+ // the blade therefore extends down from the hand instead of floating
+ // roughly one metre above it.
+ const gripY=1.08;
+ swordModel.position.set(0,-gripY*weaponScale,0);
  swordModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  root.add(swordModel);
  // Parent to the right hand so the weapon follows the dominant hand's animation.
@@ -162,9 +166,11 @@ function rotateJointToward(joint,effector,target){
 }
 function updateSwordFromHands(){
  if(!greatsword||!actor||!handBones.left||!handBones.right)return;
- // Keep the support palm close to the dominant palm on the same two-hand grip.
+ // Keep the support palm on the upper section of the greatsword handle.
  handBones.right.updateMatrixWorld(true);
- const gripTarget=new THREE.Vector3(0,0.16,0).applyMatrix4(handBones.right.matrixWorld);
+ // The support hand sits higher on the same handle. Use the right-hand
+ // local frame (not world Y), so the target follows weapon/arm rotation.
+ const gripTarget=handBones.right.localToWorld(new THREE.Vector3(0,0.22,0));
  const leftArm=actor.getObjectByName('LeftArm');
  const leftForearm=actor.getObjectByName('LeftForeArm');
  if(!leftArm||!leftForearm)return;
