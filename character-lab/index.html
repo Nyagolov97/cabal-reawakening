@@ -124,33 +124,31 @@ const status=t=>$('status').textContent=t;
 function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
 new ResizeObserver(resize).observe($('viewport'));resize();
 
+
 async function makeGreatsword(ownerActor){
- // Build the weapon around a real grip pivot. The imported mesh's long axis
- // is diagonal in its source coordinates, so align the blade vector explicitly.
  const gltf=await loadAssetGLTF('corrupted-greatsword-512.glb');
  const root=new THREE.Group();root.name='Warrior_Imported_Greatsword_TwoHand';
  const align=new THREE.Group();align.name='Greatsword_Grip_Alignment';root.add(align);
  swordModel=gltf.scene;
- const bounds=new THREE.Box3().setFromObject(swordModel);
- const size=bounds.getSize(new THREE.Vector3());
- // Source inspection: grip/pommel is near (0, 1.43, -0.58), blade tip near (0, 0, 0.80).
- // This gives a ~2.35 m greatsword, sized as a large two-handed class weapon.
- const scale=2.35/Math.max(size.x,size.y,size.z);
- const grip=new THREE.Vector3(0,1.29,-0.48);
- const bladeTip=new THREE.Vector3(0,0.02,0.78);
+ // The mesh runs diagonally from the pommel (low Y, +Z) to the blade tip
+ // (high Y, -Z). Use the measured endpoints, not the previous false pivot.
+ const grip=new THREE.Vector3(0,0.02,0.78);
+ const bladeTip=new THREE.Vector3(0,1.55,-0.78);
  const bladeAxis=bladeTip.clone().sub(grip).normalize();
  const alignQ=new THREE.Quaternion().setFromUnitVectors(bladeAxis,new THREE.Vector3(0,0,1));
+ const sourceLength=bladeTip.distanceTo(grip);
+ const targetLength=1.52; // approximately chin-height on a 1.80 m character
+ const scale=targetLength/sourceLength;
  swordModel.scale.setScalar(scale);
  swordModel.position.copy(grip).multiplyScalar(-scale);
  align.quaternion.copy(alignQ);
  swordModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  align.add(swordModel);
- // Keep the weapon under the actor, not under the animated wrist. This prevents
- // wrist rotation from rolling the entire blade through the body.
  ownerActor.add(root);
- root.scale.setScalar(1);
- root.userData.gripUpper=alignQ.clone().multiply(new THREE.Vector3(0,1.43,-0.58).sub(grip).multiplyScalar(scale));
+ root.userData.scale=scale;
+ root.userData.gripUpper=new THREE.Vector3(0,0,-0.16);
  root.userData.alignQ=alignQ;
+ root.userData.targetLength=targetLength;
  return root;
 }
 function rotateJointToward(joint,effector,target){
@@ -169,27 +167,39 @@ function updateSwordFromHands(){
  if(!greatsword||!actor||!handBones.left||!handBones.right)return;
  const clipName=activeAction?.getClip()?.name||'';
  const combatPose=/^Sword (Idle|Slash|Thrust|Block)$/i.test(clipName);
- const movingPose=/^(Walk|Slow Walk|Brisk Walk|Jog|Run|Sprint|Walk Backward|Strafe.*|Turn.*)$/i.test(clipName);
- const twoHandPose=combatPose||movingPose;
- actor.updateMatrixWorld(true);
+ const locomotionPose=/^(Walk|Run|Jog|Sprint|Brisk Walk|Slow Walk|Walk Backward|Strafe.*)$/i.test(clipName);
+ const resting=!combatPose&&!locomotionPose;
  greatsword.visible=swordVisible;
- if(!twoHandPose){
-  // Relaxed idle: rest the greatsword horizontally behind the nape/shoulders.
-  greatsword.position.set(0,1.48,-0.20);
-  greatsword.quaternion.setFromEuler(new THREE.Euler(0,Math.PI/2,0));
-  return;
- }
- // Moving/combat stance: align the weapon to the right hand, then guide the
- // left arm to the upper grip point. Keep all transforms in actor-local space.
- handBones.right.updateMatrixWorld(true);
- const rightPos=new THREE.Vector3();handBones.right.getWorldPosition(rightPos);
- greatsword.position.copy(actor.worldToLocal(rightPos.clone()));
- greatsword.quaternion.setFromEuler(new THREE.Euler(0,0,0));
- const upperLocal=greatsword.userData.gripUpper||new THREE.Vector3(0,.22,0);
- const leftTarget=greatsword.localToWorld(upperLocal.clone());
+ if(!swordVisible)return;
+ const rightArm=actor.getObjectByName('RightArm');
+ const rightForearm=actor.getObjectByName('RightForeArm');
+ const rightShoulder=actor.getObjectByName('RightShoulder');
  const leftArm=actor.getObjectByName('LeftArm');
  const leftForearm=actor.getObjectByName('LeftForeArm');
  const leftShoulder=actor.getObjectByName('LeftShoulder');
+ if(resting){
+  // Idle: sword rests across the back of the neck. The RIGHT hand is
+  // actively posed onto the grip; the left arm remains in its idle animation.
+  greatsword.position.set(0.43,1.56,-0.19);
+  greatsword.quaternion.setFromEuler(new THREE.Euler(0, -Math.PI/2, 0));
+  actor.updateMatrixWorld(true);
+  const rightGripWorld=actor.localToWorld(greatsword.position.clone());
+  for(let i=0;i<5;i++){
+   rotateJointToward(rightForearm,handBones.right,rightGripWorld);
+   rotateJointToward(rightArm,handBones.right,rightGripWorld);
+   if(rightShoulder)rotateJointToward(rightShoulder,handBones.right,rightGripWorld);
+  }
+  return;
+ }
+ // Locomotion/combat: attach the pommel/grip pivot to the right palm,
+ // then solve the left arm toward the second hand position on the handle.
+ handBones.right.updateMatrixWorld(true);
+ const rightPos=new THREE.Vector3();handBones.right.getWorldPosition(rightPos);
+ greatsword.position.copy(actor.worldToLocal(rightPos.clone()));
+ greatsword.quaternion.copy(actor.getWorldQuaternion(new THREE.Quaternion()));
+ if(!combatPose&&!locomotionPose)return;
+ actor.updateMatrixWorld(true);
+ const leftTarget=greatsword.localToWorld(greatsword.userData.gripUpper.clone());
  if(!leftArm||!leftForearm)return;
  for(let i=0;i<5;i++){
   rotateJointToward(leftForearm,handBones.left,leftTarget);
@@ -197,7 +207,6 @@ function updateSwordFromHands(){
   if(leftShoulder)rotateJointToward(leftShoulder,handBones.left,leftTarget);
  }
 }
-function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
 function disposeActor(){if(greatsword){scene.remove(greatsword);greatsword=null;swordModel=null;}handBones={left:null,right:null};if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
 async function loadActor(){
  const loadToken=++actorLoadToken;
@@ -219,9 +228,12 @@ async function loadActor(){
   else if(clipMap.has('Walk'))playClip('Walk');
  }catch(e){console.error(e);status('Грешка при зареждане на персонаж');$('loading').textContent='Неуспешно зареждане: '+e.message;}
 }
+let categoryLoadToken=0;
 async function loadCategory(index){
+ const requestToken=++categoryLoadToken;
  currentCategory=index;const [name,file]=categories[index];status('Зареждане: '+name);
  try{let clips=animationCache.get(file);if(!clips){const g=await loadAssetGLTF(file);clips=g.animations;animationCache.set(file,clips)}
+  if(requestToken!==categoryLoadToken)return;
   allClips=clips;const sel=$('animation');sel.innerHTML='';clips.forEach((c,i)=>{clipMap.set(c.name,c);const o=document.createElement('option');o.value=String(i);o.textContent=c.name;sel.appendChild(o)});
   status(name+' · '+clips.length+' движения · '+(resolvedAssetPaths.get(file)||''));if(clips.length)playClip(clips[0].name);
  }catch(e){console.error(e);status('Грешка при зареждане на анимации');}
