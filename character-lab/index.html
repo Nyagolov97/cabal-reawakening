@@ -118,79 +118,97 @@ async function loadAssetGLTF(file){
  const tried=candidates.join(' | ');
  throw new Error(`Файлът ${file} не е намерен. Проверени пътища: ${tried}. Последна грешка: ${lastError?.message||'unknown'}`);
 }
-let currentCategory=0;
+let currentCategory=0, actorLoadToken=0;
 let greatsword=null, swordModel=null, swordVisible=true, handBones={left:null,right:null};
 const status=t=>$('status').textContent=t;
 function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
 new ResizeObserver(resize).observe($('viewport'));resize();
 
-async function makeGreatsword(){
- // Imported Corrupted Greatsword. The top of the blade model is the grip end.
+async function makeGreatsword(ownerActor){
+ // Build the weapon around a real grip pivot. The imported mesh's long axis
+ // is diagonal in its source coordinates, so align the blade vector explicitly.
  const gltf=await loadAssetGLTF('corrupted-greatsword-512.glb');
  const root=new THREE.Group();root.name='Warrior_Imported_Greatsword_TwoHand';
+ const align=new THREE.Group();align.name='Greatsword_Grip_Alignment';root.add(align);
  swordModel=gltf.scene;
  const bounds=new THREE.Box3().setFromObject(swordModel);
  const size=bounds.getSize(new THREE.Vector3());
- const maxDim=Math.max(size.x,size.y,size.z);
- const targetLength=1.48;
- const weaponScale=targetLength/maxDim;
- swordModel.scale.setScalar(weaponScale);
- // In this GLB the crossguard is around Y=1.08 m and the blade runs
- // toward Y=0. Put the crossguard/grip junction at the right palm;
- // the blade therefore extends down from the hand instead of floating
- // roughly one metre above it.
- const gripY=1.08;
- swordModel.position.set(0,-gripY*weaponScale,0);
+ // Source inspection: grip/pommel is near (0, 1.43, -0.58), blade tip near (0, 0, 0.80).
+ // This gives a ~2.35 m greatsword, sized as a large two-handed class weapon.
+ const scale=2.35/Math.max(size.x,size.y,size.z);
+ const grip=new THREE.Vector3(0,1.29,-0.48);
+ const bladeTip=new THREE.Vector3(0,0.02,0.78);
+ const bladeAxis=bladeTip.clone().sub(grip).normalize();
+ const alignQ=new THREE.Quaternion().setFromUnitVectors(bladeAxis,new THREE.Vector3(0,0,1));
+ swordModel.scale.setScalar(scale);
+ swordModel.position.copy(grip).multiplyScalar(-scale);
+ align.quaternion.copy(alignQ);
  swordModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- root.add(swordModel);
- // Parent to the right hand so the weapon follows the dominant hand's animation.
- handBones.right.add(root);
- // Cancel the character's world scale inherited by the hand bone.
- const actorScale=actor?.scale.x||1;
- root.scale.setScalar(1/actorScale);
- // Approximate hand-local orientation: keep the blade extending forward/down from the grip.
- root.rotation.set(0,0,0);
+ align.add(swordModel);
+ // Keep the weapon under the actor, not under the animated wrist. This prevents
+ // wrist rotation from rolling the entire blade through the body.
+ ownerActor.add(root);
+ root.scale.setScalar(1);
+ root.userData.gripUpper=alignQ.clone().multiply(new THREE.Vector3(0,1.43,-0.58).sub(grip).multiplyScalar(scale));
+ root.userData.alignQ=alignQ;
  return root;
 }
 function rotateJointToward(joint,effector,target){
  const jp=new THREE.Vector3(),ep=new THREE.Vector3();
+ joint.updateMatrixWorld(true);effector.updateMatrixWorld(true);
  joint.getWorldPosition(jp);effector.getWorldPosition(ep);
  const from=ep.sub(jp),to=target.clone().sub(jp);
  if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)return;
  const delta=new THREE.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
- const worldQ=joint.getWorldQuaternion(new THREE.Quaternion());
- const desiredWorld=delta.multiply(worldQ);
+ const desiredWorld=delta.multiply(joint.getWorldQuaternion(new THREE.Quaternion()));
  const parentQ=joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
  joint.quaternion.copy(parentQ.multiply(desiredWorld));
- joint.updateMatrixWorld(true);actor.updateMatrixWorld(true);
+ joint.updateMatrixWorld(true);
 }
 function updateSwordFromHands(){
  if(!greatsword||!actor||!handBones.left||!handBones.right)return;
- // Keep the support palm on the upper section of the greatsword handle.
+ const clipName=activeAction?.getClip()?.name||'';
+ const combatPose=/^Sword (Idle|Slash|Thrust|Block)$/i.test(clipName);
+ const movingPose=/^(Walk|Slow Walk|Brisk Walk|Jog|Run|Sprint|Walk Backward|Strafe.*|Turn.*)$/i.test(clipName);
+ const twoHandPose=combatPose||movingPose;
+ actor.updateMatrixWorld(true);
+ greatsword.visible=swordVisible;
+ if(!twoHandPose){
+  // Relaxed idle: rest the greatsword horizontally behind the nape/shoulders.
+  greatsword.position.set(0,1.48,-0.20);
+  greatsword.quaternion.setFromEuler(new THREE.Euler(0,Math.PI/2,0));
+  return;
+ }
+ // Moving/combat stance: align the weapon to the right hand, then guide the
+ // left arm to the upper grip point. Keep all transforms in actor-local space.
  handBones.right.updateMatrixWorld(true);
- // The support hand sits higher on the same handle. Use the right-hand
- // local frame (not world Y), so the target follows weapon/arm rotation.
- const gripTarget=handBones.right.localToWorld(new THREE.Vector3(0,0.22,0));
+ const rightPos=new THREE.Vector3();handBones.right.getWorldPosition(rightPos);
+ greatsword.position.copy(actor.worldToLocal(rightPos.clone()));
+ greatsword.quaternion.setFromEuler(new THREE.Euler(0,0,0));
+ const upperLocal=greatsword.userData.gripUpper||new THREE.Vector3(0,.22,0);
+ const leftTarget=greatsword.localToWorld(upperLocal.clone());
  const leftArm=actor.getObjectByName('LeftArm');
  const leftForearm=actor.getObjectByName('LeftForeArm');
+ const leftShoulder=actor.getObjectByName('LeftShoulder');
  if(!leftArm||!leftForearm)return;
- // Two-joint CCD solve, refreshed after every joint rotation.
- for(let i=0;i<8;i++){
-  rotateJointToward(leftForearm,handBones.left,gripTarget);
-  rotateJointToward(leftArm,handBones.left,gripTarget);
+ for(let i=0;i<5;i++){
+  rotateJointToward(leftForearm,handBones.left,leftTarget);
+  rotateJointToward(leftArm,handBones.left,leftTarget);
+  if(leftShoulder)rotateJointToward(leftShoulder,handBones.left,leftTarget);
  }
 }
 function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
 function disposeActor(){if(greatsword){scene.remove(greatsword);greatsword=null;swordModel=null;}handBones={left:null,right:null};if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
 async function loadActor(){
+ const loadToken=++actorLoadToken;
  disposeActor();$('loading').classList.remove('hidden');status('Зареждане на персонаж…');
- try{const gltf=await loadAssetGLTF($('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
+ try{const gltf=await loadAssetGLTF($('body').value);if(loadToken!==actorLoadToken)return;actor=gltf.scene;actor.name='PlayerCharacter';
   actor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(wire){o.material=o.material.clone();o.material.wireframe=true}}});
   const box=new THREE.Box3().setFromObject(actor);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   actor.position.x-=center.x;actor.position.z-=center.z;actor.position.y-=box.min.y;
   handBones.left=actor.getObjectByName('LeftHand');handBones.right=actor.getObjectByName('RightHand');
   const height=size.y;const s=1.8/height;actor.scale.setScalar(s);scene.add(actor);
-  greatsword=await makeGreatsword();greatsword.visible=swordVisible;
+  greatsword=await makeGreatsword(actor);if(loadToken!==actorLoadToken){if(greatsword)actor?.remove(greatsword);return;}greatsword.visible=swordVisible;
   controls.target.set(0,.95,0);camera.position.set(2.9,1.8,4.7);controls.update();
   mixer=new THREE.AnimationMixer(actor);
   // Body GLBs include their own base clips; load all external animation sets and cache their clips.
@@ -235,7 +253,7 @@ $('stop').onclick=()=>{if(activeAction)activeAction.paused=true};
 $('speed').oninput=e=>{const v=Number(e.target.value);$('speedValue').textContent=v.toFixed(2)+'×';if(activeAction)activeAction.setEffectiveTimeScale(v)};
 $('reset').onclick=()=>{camera.position.set(2.9,1.8,4.7);controls.target.set(0,.95,0);controls.update()};
 $('swordToggle').onclick=()=>{swordVisible=!swordVisible;if(greatsword)greatsword.visible=swordVisible;$('swordToggle').textContent='Greatsword: '+(swordVisible?'ON':'OFF')};
-$('swordReset').onclick=()=>{if(greatsword){greatsword.rotation.set(0,0,0);updateSwordFromHands()}};
+$('swordReset').onclick=()=>{updateSwordFromHands()};
 $('wire').onclick=()=>{wire=!wire;$('wire').textContent='Wireframe: '+(wire?'ON':'OFF');if(actor)actor.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
 document.querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>playQuickClip(b.dataset.clip));
 const clock=new THREE.Clock();
