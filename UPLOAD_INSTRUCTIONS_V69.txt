@@ -1,0 +1,7 @@
+CABAL: Reawakening Android v6.9
+- Replace only the repository-root index.html.
+- Keep assets/creatures/arctic-wolf-rigged.glb at the exact existing path; do not re-upload or delete it.
+- Do not modify classic.html or other assets.
+- Main fix: load the 20 MB rigged wolf once, then clone the skinned mesh/skeleton for each enemy using Three.js SkeletonUtils. This avoids five simultaneous downloads/decodes on mobile.
+- Wolf target height is 1.05 world units; idle/walk/run/howl/death clips are attached to each cloned skeleton.
+- Syntax and ZIP integrity checked; not visually tested on a device.
