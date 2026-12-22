@@ -1,19 +1,12 @@
-CABAL: Reawakening — Character Lab v2
+CABAL: Reawakening – Character Lab path fix
 
-Съдържание:
-- 8 човешки модела Vinish.Dev (4 мъжки и 4 женски телосложения)
-- 11 GLB групи анимации A1–A11
-- избор на пол и телосложение
-- избор на категория и конкретна анимация
-- бързи бойни бутони, които сами намират нужната анимация в библиотеката
-- камера с въртене и zoom, контрол на скоростта и wireframe режим
+Това е поправка само на index.html. Тя не съдържа нови модели и анимации.
 
-Стартиране:
-1) Разархивирай CABAL_Character_Lab_v1.
-2) Качи съдържанието на папката в GitHub Pages в отделна папка, например /character-lab/.
-3) Отвори https://USERNAME.github.io/REPO/character-lab/
-4) Не качвай само index.html: папката assets е задължителна.
+Как да приложиш:
+1. Отвори GitHub: Nyagolov97/cabal-reawakening/character-lab
+2. Избери Add file -> Upload files.
+3. Качи този index.html в папка character-lab (на същото ниво като assets).
+4. Потвърди замяната на стария index.html чрез Commit changes.
+5. Не изтривай и не мести никакви GLB файлове.
 
-Изисква интернет за Three.js CDN (jsDelivr). Не променя основния index.html или classic.html.
-Това е тестова среда; визуалната съвместимост трябва да се потвърди на устройство.
-Vinish.Dev CC BY 4.0: запази авторския кредит при разпространение.
+Поправката търси GLB файловете както директно в assets/, така и в assets/characters/man/, assets/characters/woman/ и assets/animations/a1/ ... assets/animations/a11/.

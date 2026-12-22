@@ -87,6 +87,32 @@ const rim=new THREE.DirectionalLight(0x6a9bd8,2);rim.position.set(-4,3,-4);scene
 const floor=new THREE.Mesh(new THREE.CircleGeometry(5,64),new THREE.MeshStandardMaterial({color:0x1b2934,roughness:.92,metalness:.05}));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
 const grid=new THREE.GridHelper(10,20,0x526477,0x293847);grid.position.y=-.01;scene.add(grid);
 const loader=new GLTFLoader();let actor=null,mixer=null,activeAction=null,clipMap=new Map(),allClips=[],animationCache=new Map(),wire=false;
+// Find assets in either the original flat ZIP layout or the nested folders used during GitHub upload.
+const resolvedAssetPaths=new Map();
+function assetCandidates(file){
+ const name=file.split('/').pop();
+ const out=[`assets/${name}`];
+ if(/^(man|woman)-/.test(name)){
+  out.push(`assets/characters/${name}`,`assets/characters/${name.startsWith('man-')?'man':'woman'}/${name}`,
+   `assets/characters/${name.startsWith('man-')?'male':'female'}/${name}`,
+   `assets/characters/${name.startsWith('man-')?'men':'women'}/${name}`);
+ }else{
+  const m=name.match(/^(a\d+)-/i);
+  if(m){const g=m[1].toLowerCase(),G=g.toUpperCase();out.push(`assets/animations/${name}`,`assets/animations/${g}/${name}`,`assets/animations/${G}/${name}`,`assets/animations/${g.replace('a','A')}/${name}`);}
+ }
+ return [...new Set(out)];
+}
+async function loadAssetGLTF(file){
+ const known=resolvedAssetPaths.get(file);
+ const candidates=known?[known,...assetCandidates(file).filter(x=>x!==known)]:assetCandidates(file);
+ let lastError;
+ for(const path of candidates){
+  try{const gltf=await loader.loadAsync(path);resolvedAssetPaths.set(file,path);console.info('Loaded asset:',path);return gltf;}
+  catch(err){lastError=err;}
+ }
+ const tried=candidates.join(' | ');
+ throw new Error(`Файлът ${file} не е намерен. Проверени пътища: ${tried}. Последна грешка: ${lastError?.message||'unknown'}`);
+}
 let currentCategory=0;
 const status=t=>$('status').textContent=t;
 function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
@@ -95,7 +121,7 @@ function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.inn
 function disposeActor(){if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
 async function loadActor(){
  disposeActor();$('loading').classList.remove('hidden');status('Зареждане на персонаж…');
- try{const gltf=await loader.loadAsync('assets/'+$('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
+ try{const gltf=await loadAssetGLTF($('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
   actor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(wire){o.material=o.material.clone();o.material.wireframe=true}}});
   const box=new THREE.Box3().setFromObject(actor);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   actor.position.x-=center.x;actor.position.z-=center.z;actor.position.y-=box.min.y;
@@ -104,7 +130,7 @@ async function loadActor(){
   mixer=new THREE.AnimationMixer(actor);
   // Body GLBs include their own base clips; load all external animation sets and cache their clips.
   gltf.animations.forEach(c=>{clipMap.set(c.name,c)});
-  status('Персонаж зареден · '+Math.round(height*100)/100+' units');
+  status('Персонаж зареден · '+Math.round(height*100)/100+' units · '+(resolvedAssetPaths.get($('body').value)||''));
   $('loading').classList.add('hidden');
   if(clipMap.has('Idle'))playClip('Idle');
   else if(clipMap.has('Walk'))playClip('Walk');
@@ -112,9 +138,9 @@ async function loadActor(){
 }
 async function loadCategory(index){
  currentCategory=index;const [name,file]=categories[index];status('Зареждане: '+name);
- try{let clips=animationCache.get(file);if(!clips){const g=await loader.loadAsync('assets/'+file);clips=g.animations;animationCache.set(file,clips)}
+ try{let clips=animationCache.get(file);if(!clips){const g=await loadAssetGLTF(file);clips=g.animations;animationCache.set(file,clips)}
   allClips=clips;const sel=$('animation');sel.innerHTML='';clips.forEach((c,i)=>{clipMap.set(c.name,c);const o=document.createElement('option');o.value=String(i);o.textContent=c.name;sel.appendChild(o)});
-  status(name+' · '+clips.length+' движения');if(clips.length)playClip(clips[0].name);
+  status(name+' · '+clips.length+' движения · '+(resolvedAssetPaths.get(file)||''));if(clips.length)playClip(clips[0].name);
  }catch(e){console.error(e);status('Грешка при зареждане на анимации');}
 }
 function playClip(name){
@@ -128,7 +154,7 @@ async function playQuickClip(name){
  status('Търсене на анимация: '+name+'…');
  for(let i=0;i<categories.length;i++){
   const file=categories[i][1];let clips=animationCache.get(file);
-  if(!clips){try{const g=await loader.loadAsync('assets/'+file);clips=g.animations;animationCache.set(file,clips)}catch(e){console.warn('Неуспешно зареждане',file,e);continue}}
+  if(!clips){try{const g=await loadAssetGLTF(file);clips=g.animations;animationCache.set(file,clips)}catch(e){console.warn('Неуспешно зареждане',file,e);continue}}
   const found=clips.find(c=>c.name===name);
   if(found){$('category').value=String(i);await loadCategory(i);$('animation').value=String(allClips.findIndex(c=>c.name===name));playClip(name);return}
  }
