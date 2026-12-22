@@ -47,7 +47,7 @@ footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(-
  </section>
  <section class="group"><h2>Warrior · Двуръчен меч</h2>
   <div class="row"><button id="swordToggle" class="primary">Greatsword: ON</button><button id="swordReset">Нулирай позицията</button></div>
-  <div style="color:#aab7c6;font-size:11px;line-height:1.5;margin-top:8px">Използва се външният GLB модел Corrupted Greatsword. Процедурният тестов меч е премахнат. Позицията се напасва спрямо двете длани.</div>
+  <div style="color:#aab7c6;font-size:11px;line-height:1.5;margin-top:8px">Тестов двуръчен меч без щит. Позицията се изчислява спрямо двете длани; окончателното напасване ще направим след проверка на бойните пози.</div>
  </section>
  <section class="group"><h2>Бойна проверка</h2>
   <div class="row"><button data-clip="Sword Idle">Sword Idle</button><button data-clip="Sword Slash">Sword Slash</button><button data-clip="Sword Thrust">Sword Thrust</button><button data-clip="Sword Block">Sword Block</button><button data-clip="Dodge">Dodge</button><button data-clip="Death Collapse">Death</button></div>
@@ -62,7 +62,7 @@ footer{color:#7f8fa2;font-size:10px;padding:10px 16px;border-top:1px solid var(-
 </aside>
 <div id="viewport"><div id="loading">Зареждане на Character Lab…</div><div id="hint">Плъзни за завъртане · Скрол/щипка за zoom</div></div>
 </main>
-<footer>Вътрешен прототип · импортнат GLB двуръчен меч · Самостоятелен тест, не променя основната Android игра · Vinish.Dev CC BY 4.0 – включи авторски кредит при разпространение.</footer>
+<footer>Вътрешен прототип · двуръчен меч · Самостоятелен тест, не променя основната Android игра · Vinish.Dev CC BY 4.0 – включи авторски кредит при разпространение.</footer>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -96,7 +96,6 @@ const resolvedAssetPaths=new Map();
 function assetCandidates(file){
  const name=file.split('/').pop();
  const out=[`assets/${name}`];
- if(name==='corrupted-greatsword-512.glb')out.push(`assets/weapons/${name}`,`assets/weapon/${name}`);
  if(/^(man|woman)-/.test(name)){
   out.push(`assets/characters/${name}`,`assets/characters/${name.startsWith('man-')?'man':'woman'}/${name}`,
    `assets/characters/${name.startsWith('man-')?'male':'female'}/${name}`,
@@ -118,106 +117,53 @@ async function loadAssetGLTF(file){
  const tried=candidates.join(' | ');
  throw new Error(`Файлът ${file} не е намерен. Проверени пътища: ${tried}. Последна грешка: ${lastError?.message||'unknown'}`);
 }
-let currentCategory=0, actorLoadToken=0;
-let greatsword=null, swordModel=null, swordVisible=true, handBones={left:null,right:null};
+let currentCategory=0;
+let greatsword=null, swordVisible=true, handBones={left:null,right:null};
 const status=t=>$('status').textContent=t;
 function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
 new ResizeObserver(resize).observe($('viewport'));resize();
 
-
-async function makeGreatsword(ownerActor){
- const gltf=await loadAssetGLTF('corrupted-greatsword-512.glb');
- const root=new THREE.Group();root.name='Warrior_Imported_Greatsword_TwoHand';
- const align=new THREE.Group();align.name='Greatsword_Grip_Alignment';root.add(align);
- swordModel=gltf.scene;
- // The mesh runs diagonally from the pommel (low Y, +Z) to the blade tip
- // (high Y, -Z). Use the measured endpoints, not the previous false pivot.
- const grip=new THREE.Vector3(0,0.02,0.78);
- const bladeTip=new THREE.Vector3(0,1.55,-0.78);
- const bladeAxis=bladeTip.clone().sub(grip).normalize();
- const alignQ=new THREE.Quaternion().setFromUnitVectors(bladeAxis,new THREE.Vector3(0,0,1));
- const sourceLength=bladeTip.distanceTo(grip);
- const targetLength=1.52; // approximately chin-height on a 1.80 m character
- const scale=targetLength/sourceLength;
- swordModel.scale.setScalar(scale);
- swordModel.position.copy(grip).multiplyScalar(-scale);
- align.quaternion.copy(alignQ);
- swordModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
- align.add(swordModel);
- ownerActor.add(root);
- root.userData.scale=scale;
- root.userData.gripUpper=new THREE.Vector3(0,0,-0.16);
- root.userData.alignQ=alignQ;
- root.userData.targetLength=targetLength;
- return root;
-}
-function rotateJointToward(joint,effector,target){
- const jp=new THREE.Vector3(),ep=new THREE.Vector3();
- joint.updateMatrixWorld(true);effector.updateMatrixWorld(true);
- joint.getWorldPosition(jp);effector.getWorldPosition(ep);
- const from=ep.sub(jp),to=target.clone().sub(jp);
- if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)return;
- const delta=new THREE.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
- const desiredWorld=delta.multiply(joint.getWorldQuaternion(new THREE.Quaternion()));
- const parentQ=joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
- joint.quaternion.copy(parentQ.multiply(desiredWorld));
- joint.updateMatrixWorld(true);
+function makeGreatsword(){
+ const g=new THREE.Group();g.name='Warrior_TwoHanded_Greatsword';
+ const steel=new THREE.MeshStandardMaterial({color:0xb9c5d1,metalness:.88,roughness:.24});
+ const dark=new THREE.MeshStandardMaterial({color:0x202a36,metalness:.72,roughness:.34});
+ const gold=new THREE.MeshStandardMaterial({color:0xb58a42,metalness:.82,roughness:.25});
+ // Local +Y points from pommel/grip toward the blade tip.
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.43,12),dark);grip.position.y=-.02;g.add(grip);
+ const pommel=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),gold);pommel.position.y=-.27;g.add(pommel);
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(.48,.065,.105),gold);guard.position.y=.22;g.add(guard);
+ const bladeShape=new THREE.Shape();bladeShape.moveTo(-.075,.22);bladeShape.lineTo(-.115,.38);bladeShape.lineTo(-.105,1.16);bladeShape.lineTo(0,1.43);bladeShape.lineTo(.105,1.16);bladeShape.lineTo(.115,.38);bladeShape.lineTo(.075,.22);bladeShape.closePath();
+ const bladeGeo=new THREE.ExtrudeGeometry(bladeShape,{depth:.035,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012});
+ bladeGeo.translate(0,0,-.0175);const blade=new THREE.Mesh(bladeGeo,steel);g.add(blade);
+ const fuller=new THREE.Mesh(new THREE.BoxGeometry(.018,.68,.008),dark);fuller.position.set(0,.83,.025);g.add(fuller);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ return g;
 }
 function updateSwordFromHands(){
  if(!greatsword||!actor||!handBones.left||!handBones.right)return;
- const clipName=activeAction?.getClip()?.name||'';
- const combatPose=/^Sword (Idle|Slash|Thrust|Block)$/i.test(clipName);
- const locomotionPose=/^(Walk|Run|Jog|Sprint|Brisk Walk|Slow Walk|Walk Backward|Strafe.*)$/i.test(clipName);
- const resting=!combatPose&&!locomotionPose;
- greatsword.visible=swordVisible;
- if(!swordVisible)return;
- const rightArm=actor.getObjectByName('RightArm');
- const rightForearm=actor.getObjectByName('RightForeArm');
- const rightShoulder=actor.getObjectByName('RightShoulder');
- const leftArm=actor.getObjectByName('LeftArm');
- const leftForearm=actor.getObjectByName('LeftForeArm');
- const leftShoulder=actor.getObjectByName('LeftShoulder');
- if(resting){
-  // Idle: sword rests across the back of the neck. The RIGHT hand is
-  // actively posed onto the grip; the left arm remains in its idle animation.
-  greatsword.position.set(0.43,1.56,-0.19);
-  greatsword.quaternion.setFromEuler(new THREE.Euler(0, -Math.PI/2, 0));
-  actor.updateMatrixWorld(true);
-  const rightGripWorld=actor.localToWorld(greatsword.position.clone());
-  for(let i=0;i<5;i++){
-   rotateJointToward(rightForearm,handBones.right,rightGripWorld);
-   rotateJointToward(rightArm,handBones.right,rightGripWorld);
-   if(rightShoulder)rotateJointToward(rightShoulder,handBones.right,rightGripWorld);
-  }
-  return;
- }
- // Locomotion/combat: attach the pommel/grip pivot to the right palm,
- // then solve the left arm toward the second hand position on the handle.
- handBones.right.updateMatrixWorld(true);
- const rightPos=new THREE.Vector3();handBones.right.getWorldPosition(rightPos);
- greatsword.position.copy(actor.worldToLocal(rightPos.clone()));
- greatsword.quaternion.copy(actor.getWorldQuaternion(new THREE.Quaternion()));
- if(!combatPose&&!locomotionPose)return;
- actor.updateMatrixWorld(true);
- const leftTarget=greatsword.localToWorld(greatsword.userData.gripUpper.clone());
- if(!leftArm||!leftForearm)return;
- for(let i=0;i<5;i++){
-  rotateJointToward(leftForearm,handBones.left,leftTarget);
-  rotateJointToward(leftArm,handBones.left,leftTarget);
-  if(leftShoulder)rotateJointToward(leftShoulder,handBones.left,leftTarget);
- }
+ const l=new THREE.Vector3(),r=new THREE.Vector3();handBones.left.getWorldPosition(l);handBones.right.getWorldPosition(r);
+ // The grip is centered between both palms. The blade points upward/forward;
+ // the small hand-span correction keeps the handle visually between the hands.
+ const mid=l.clone().add(r).multiplyScalar(.5);
+ const span=l.distanceTo(r);
+ const up=new THREE.Vector3(0,1,0);
+ const forward=new THREE.Vector3(0,0,1);
+ const axis=up.clone().add(forward.clone().multiplyScalar(.18)).normalize();
+ greatsword.position.copy(mid).add(new THREE.Vector3(0,.02,0));
+ greatsword.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+ greatsword.scale.setScalar(THREE.MathUtils.clamp(0.9+span*.12,.9,1.08));
 }
-function disposeActor(){if(greatsword){scene.remove(greatsword);greatsword=null;swordModel=null;}handBones={left:null,right:null};if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
+function fillBodies(){const gender=$('gender').value;const sel=$('body');sel.innerHTML='';Object.keys(bodyMap[gender]).forEach(n=>{const o=document.createElement('option');o.value=bodyMap[gender][n];o.textContent=n;sel.appendChild(o)});}
+function disposeActor(){if(greatsword){scene.remove(greatsword);greatsword=null;}handBones={left:null,right:null};if(actor){scene.remove(actor);actor.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}actor=null;mixer=null;activeAction=null}
 async function loadActor(){
- const loadToken=++actorLoadToken;
  disposeActor();$('loading').classList.remove('hidden');status('Зареждане на персонаж…');
- try{const gltf=await loadAssetGLTF($('body').value);if(loadToken!==actorLoadToken)return;actor=gltf.scene;actor.name='PlayerCharacter';
+ try{const gltf=await loadAssetGLTF($('body').value);actor=gltf.scene;actor.name='PlayerCharacter';
   actor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(wire){o.material=o.material.clone();o.material.wireframe=true}}});
   const box=new THREE.Box3().setFromObject(actor);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   actor.position.x-=center.x;actor.position.z-=center.z;actor.position.y-=box.min.y;
   handBones.left=actor.getObjectByName('LeftHand');handBones.right=actor.getObjectByName('RightHand');
   const height=size.y;const s=1.8/height;actor.scale.setScalar(s);scene.add(actor);
-  greatsword=await makeGreatsword(actor);if(loadToken!==actorLoadToken){if(greatsword)actor?.remove(greatsword);return;}greatsword.visible=swordVisible;
+  greatsword=makeGreatsword();scene.add(greatsword);greatsword.visible=swordVisible;
   controls.target.set(0,.95,0);camera.position.set(2.9,1.8,4.7);controls.update();
   mixer=new THREE.AnimationMixer(actor);
   // Body GLBs include their own base clips; load all external animation sets and cache their clips.
@@ -228,12 +174,9 @@ async function loadActor(){
   else if(clipMap.has('Walk'))playClip('Walk');
  }catch(e){console.error(e);status('Грешка при зареждане на персонаж');$('loading').textContent='Неуспешно зареждане: '+e.message;}
 }
-let categoryLoadToken=0;
 async function loadCategory(index){
- const requestToken=++categoryLoadToken;
  currentCategory=index;const [name,file]=categories[index];status('Зареждане: '+name);
  try{let clips=animationCache.get(file);if(!clips){const g=await loadAssetGLTF(file);clips=g.animations;animationCache.set(file,clips)}
-  if(requestToken!==categoryLoadToken)return;
   allClips=clips;const sel=$('animation');sel.innerHTML='';clips.forEach((c,i)=>{clipMap.set(c.name,c);const o=document.createElement('option');o.value=String(i);o.textContent=c.name;sel.appendChild(o)});
   status(name+' · '+clips.length+' движения · '+(resolvedAssetPaths.get(file)||''));if(clips.length)playClip(clips[0].name);
  }catch(e){console.error(e);status('Грешка при зареждане на анимации');}
@@ -265,7 +208,7 @@ $('stop').onclick=()=>{if(activeAction)activeAction.paused=true};
 $('speed').oninput=e=>{const v=Number(e.target.value);$('speedValue').textContent=v.toFixed(2)+'×';if(activeAction)activeAction.setEffectiveTimeScale(v)};
 $('reset').onclick=()=>{camera.position.set(2.9,1.8,4.7);controls.target.set(0,.95,0);controls.update()};
 $('swordToggle').onclick=()=>{swordVisible=!swordVisible;if(greatsword)greatsword.visible=swordVisible;$('swordToggle').textContent='Greatsword: '+(swordVisible?'ON':'OFF')};
-$('swordReset').onclick=()=>{updateSwordFromHands()};
+$('swordReset').onclick=()=>{if(greatsword){greatsword.rotation.set(0,0,0);updateSwordFromHands()}};
 $('wire').onclick=()=>{wire=!wire;$('wire').textContent='Wireframe: '+(wire?'ON':'OFF');if(actor)actor.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
 document.querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>playQuickClip(b.dataset.clip));
 const clock=new THREE.Clock();
