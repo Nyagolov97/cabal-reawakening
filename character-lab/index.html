@@ -132,7 +132,7 @@ function makeGreatsword(){
  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.43,12),dark);grip.position.y=-.02;g.add(grip);
  const pommel=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),gold);pommel.position.y=-.27;g.add(pommel);
  const guard=new THREE.Mesh(new THREE.BoxGeometry(.48,.065,.105),gold);guard.position.y=.22;g.add(guard);
- const bladeShape=new THREE.Shape();bladeShape.moveTo(-.075,.22);bladeShape.lineTo(-.115,.38);bladeShape.lineTo(-.105,1.16);bladeShape.lineTo(0,1.43);bladeShape.lineTo(.105,1.16);bladeShape.lineTo(.115,.38);bladeShape.lineTo(.075,.22);bladeShape.close();
+ const bladeShape=new THREE.Shape();bladeShape.moveTo(-.075,.22);bladeShape.lineTo(-.115,.38);bladeShape.lineTo(-.105,1.16);bladeShape.lineTo(0,1.43);bladeShape.lineTo(.105,1.16);bladeShape.lineTo(.115,.38);bladeShape.lineTo(.075,.22);bladeShape.closePath();
  const bladeGeo=new THREE.ExtrudeGeometry(bladeShape,{depth:.035,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012});
  bladeGeo.translate(0,0,-.0175);const blade=new THREE.Mesh(bladeGeo,steel);g.add(blade);
  const fuller=new THREE.Mesh(new THREE.BoxGeometry(.018,.68,.008),dark);fuller.position.set(0,.83,.025);g.add(fuller);
